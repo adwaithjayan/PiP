@@ -67,7 +67,7 @@ public:
     void SetChatMessage(const char* role, const char* content) override {
         if (role && content && *content && std::strcmp(role, "user") == 0) {
             std::lock_guard guard(lock_);
-            auto request = Command(content);
+            auto request = Command(content, Active().name);
             if (request != Intent::None)
                 intent.store(request);
             state_.thinking_until = Millis() + 6000;
@@ -100,8 +100,24 @@ public:
     bool InputData(std::vector<int16_t>& data) override {
         if (!AudioCodec::InputData(data))
             return false;
+        int peak = 0;
+        const Profile& profile = Active();
+        for (auto& sample : data) {
+            sample = profile.Amplify(sample);
+            peak = std::max(peak, std::abs(int(sample)));
+        }
+        Readings::Peak(readings.mic, peak);
         PersonalVoice().Offer(data.data(), data.size());
         return true;
+    }
+    void Start() override {
+        AudioCodec::Start();
+        output_volume_ = std::clamp(output_volume_, 0, int(Active().volumeLimit));
+        readings.volume = output_volume_;
+    }
+    void SetOutputVolume(int v) override {
+        AudioCodec::SetOutputVolume(std::clamp(v, 0, int(Active().volumeLimit)));
+        readings.volume = output_volume_;
     }
     PipCodec() : NoAudioCodecSimplex(16000, 24000, Pin(6), Pin(7), Pin(5), Pin(3), Pin(2), Pin(4)) {
         output_volume_ = 30;  // A gentler first boot. Existing stored levels are respected.
@@ -158,12 +174,12 @@ public:
     void StartNetwork() override {
         PersonalVoice().Init();
         usb_.Start(local_only_);
-        if (xTaskCreate([](void* p) { static_cast<PipBoard*>(p)->Run(); }, "lumi", 9216, this, 2,
+        if (xTaskCreate([](void* p) { static_cast<PipBoard*>(p)->Run(); }, "pip", 9216, this, 2,
                         nullptr) != pdPASS) {
-            ESP_LOGE("Lumi", "Cannot start the pet task");
+            ESP_LOGE("PiP", "Cannot start the pet task");
         }
         if (local_only_) {
-            ESP_LOGI("Lumi", "Local pet boot; Wi-Fi and cloud activation skipped");
+            ESP_LOGI("PiP", "Local pet boot; Wi-Fi and cloud activation skipped");
             return;
         }
         WifiBoard::StartNetwork();
@@ -190,9 +206,9 @@ private:
     bool local_only_ = false;
     std::atomic<bool> online_{false};
     std::atomic<unsigned> pending_{0};
-    int64_t setup_until_ = 0, boot_ = 0;
+    int64_t setup_until_ = 0, boot_ = 0, display_test_ = 0, light_test_ = 0;
     DeviceState previous_ = kDeviceStateUnknown;
-    char ap_name_[22] = "Lumi-....";
+    char ap_name_[22] = "PiP-....";
     char pass_[13]{};
 
     void Post(unsigned bits) { pending_.fetch_or(bits); }
@@ -212,7 +228,7 @@ private:
     void Volume(int delta) {
         Application::GetInstance().Schedule([this, delta] {
             auto codec = GetAudioCodec();
-            int v = std::clamp(codec->output_volume() + delta, 0, 100);
+            int v = std::clamp(codec->output_volume() + delta, 0, int(Active().volumeLimit));
             codec->SetOutputVolume(v);
             char msg[22];
             std::snprintf(msg, sizeof(msg), "Volume %d", v);
@@ -245,6 +261,13 @@ private:
         bool idle = online && state == kDeviceStateIdle;
         usb_.ready = idle;
         event |= usb_.actions.exchange(0);
+        if (event & TestDisplay)
+            display_test_ = now + 3000;
+        if (event & TestLight)
+            light_test_ = now + 3000;
+        if ((event & TestSpeaker) && local_only_ && !card_.Busy() &&
+            mic_.Current(now) == Phase::Pet)
+            app.Schedule([] { Application::GetInstance().PlaySound(Lang::Sounds::OGG_POPUP); });
         switch (display_.intent.exchange(Intent::None)) {
             case Intent::PetOnly:
                 event |= Offline;
@@ -281,21 +304,32 @@ private:
             face_until_ = 0;
         if (page_ == Page::Weather && idle)
             forecast_.Refresh(now);
-        if ((event & Music) && local_only_ && Config()[Options::Sd] &&
+        if ((event & (Music | CheckCard | MakeFolders)) && local_only_ && Config()[Options::Sd] &&
             mic_.Current(now) == Phase::Pet &&
             (card_.Playing() || app.GetAudioService().IsPlaybackIdle()))
-            card_.Toggle();
+            card_.Toggle((event & MakeFolders) ? Card::Action::Prepare
+                         : (event & CheckCard) ? Card::Action::Check
+                                               : Card::Action::Play);
         auto status = card_.state.load();
         if (status != card_last_) {
             if (status == Card::State::Error)
                 display_.ShowNotification("CHECK SD CARD");
             if (status == Card::State::BadFile)
-                display_.ShowNotification("CHECK LUMI.WAV");
+                display_.ShowNotification("CHECK START.WAV");
+            if (status == Card::State::Ready)
+                display_.ShowNotification("SD READY");
+            if (status == Card::State::Prepared)
+                display_.ShowNotification("FOLDERS READY");
+            if (status == Card::State::FolderError)
+                display_.ShowNotification("CHECK SD FOLDERS");
             if (status == Card::State::Stopped)
                 display_.ShowNotification("MUSIC STOPPED");
             card_last_ = status;
         }
-        if (card_.Playing())
+        readings.card = int(status);
+        readings.total = card_.total.load();
+        readings.space = card_.freeSpace.load();
+        if (card_.Busy())
             event &= ~MicTest;
         auto& voice = PersonalVoice();
         if ((event & Train) && idle && !voice.Train(now))
@@ -309,10 +343,12 @@ private:
             app.Schedule([] {
                 auto& a = Application::GetInstance();
                 if (a.GetDeviceState() == kDeviceStateIdle)
-                    a.WakeWordInvoke("Hey Lumi");
+                    a.WakeWordInvoke(std::string("Hey ") + Active().name);
             });
-        int direction = stroke_.Step(now, gpio_get_level(Pin(12)),
-                                     Config()[Options::TwoPads] && gpio_get_level(Pin(18)));
+        bool left = gpio_get_level(Pin(12)),
+             right = Config()[Options::TwoPads] && gpio_get_level(Pin(18));
+        readings.touch.fetch_or(int(left) + 2 * int(right));
+        int direction = stroke_.Step(now, left, right, Active().stroke, Active().swipe);
         if (stroke_.Suppress(now))
             event &= ~(Hold | Tap | PadTalk | Timer);
         if (event & PadTalk)
@@ -384,7 +420,7 @@ private:
                 break;
         }
         // Keep gesture sounds out of any active voice stream.
-        if (!card_.Playing() && mic_.Current(now) == Phase::Pet &&
+        if (Active().effects && !card_.Busy() && mic_.Current(now) == Phase::Pet &&
             (event & (Tap | Shake | Cuddle)) &&
             (s == kDeviceStateIdle || local_only_ || s == kDeviceStateWifiConfiguring)) {
             app.Schedule([this, event] {
@@ -405,7 +441,7 @@ private:
         tm t{};
         gmtime_r(&local, &t);
         if (page_ == Page::Clock) {
-            frame_.Text("LUMI", 3);
+            frame_.Text(Active().name, 3);
             if (valid)
                 strftime(buf, sizeof(buf), "%H:%M", &t);
             else
@@ -451,6 +487,14 @@ private:
         } else if (s == kDeviceStateUpgrading) {
             frame_.Text("UPDATING", 12, 2);
             frame_.Text("KEEP POWER ON", 40);
+        } else if (now < display_test_) {
+            frame_.Rect(0, 0, 128, 64);
+            frame_.Rect(1, 1, 126, 62, false);
+            for (int x = 4; x < 124; x += 8) {
+                frame_.Rect(x, 5, 4, 12);
+                frame_.Rect(x + 4, 47, 4, 12);
+            }
+            frame_.Text("PIP", 24, 2);
         } else if (PersonalVoice().Step()) {
             frame_.Text("TEACH WAKE PHRASE", 3);
             char label[22];
@@ -466,13 +510,13 @@ private:
             char remaining[16]{};
             int seconds = timer_.Seconds(now);
             if (card_.Playing())
-                label = "SD - LUMI.WAV";
+                label = "SD PLAYBACK";
             else if (mic_.Current(now) == Phase::Listening)
                 label = "MIC TEST - SPEAK";
             else if (mic_.Current(now) == Phase::Speaking)
                 label = "PLAYBACK";
             else if (now - boot_ < 2000)
-                label = local_only_ ? "PET ONLY" : "LUMI";
+                label = local_only_ ? "PIP - PET ONLY" : "PIP";
             else if (s == kDeviceStateStarting && !local_only_ && now - boot_ < 8000)
                 label = "JOINING WI-FI";
             else if (s == kDeviceStateActivating && !msg.error && now - boot_ < 18000)
@@ -526,13 +570,24 @@ private:
             if (page_ != Page::Pet)
                 event |= ClockPage;
             auto pose = brain_.Step(now, event, phase, !online || msg.error, msg.mood,
-                                    g_kendev_audio_peak.exchange(0));
+                                    g_kendev_audio_peak.exchange(0), Active().nap);
+            readings.audioBusy = card_.Busy() || mic_.Current(now) != Phase::Pet ||
+                                 !Application::GetInstance().GetAudioService().IsPlaybackIdle();
+            readings.online = online;
+            readings.oled = bus_.Oled();
+            readings.imu = bus_.Imu();
+            Readings::Peak(readings.delta, bus_.MotionDelta());
+            readings.light = int(lights_.mode);
             lights_.state = state;
             lights_.error = msg.error;
             lights_.pairing = (state == kDeviceStateWifiConfiguring && now < setup_until_) ||
                               (state == kDeviceStateActivating && msg.code[0]);
             lights_.timer = timer_.Seconds(now) > 0;
             auto color = LightColor(now, pose, lights_);
+            if (now < light_test_) {
+                int ms = int(light_test_ - now);
+                color = ms > 2000 ? Rgb{22, 0, 0} : ms > 1000 ? Rgb{0, 22, 0} : Rgb{0, 0, 22};
+            }
             color = color.Scale(Config()[Options::Brightness]);
             onboard_.Show(color);
             if (mirror_)

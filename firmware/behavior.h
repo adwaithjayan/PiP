@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <string_view>
 
 namespace pip {
@@ -46,7 +47,7 @@ inline Mood Emotion(std::string_view name) {
 // aftershocks. A held tilt and the initial gravity sample are not shakes.
 class Motion {
 public:
-    bool Sample(int64_t ms, int x, int y, int z) {
+    bool Sample(int64_t ms, int x, int y, int z, int threshold = 9000) {
         int dx = x - px_, dy = y - py_, dz = z - pz_;
         px_ = x;
         py_ = y;
@@ -56,7 +57,8 @@ public:
             return false;
         }
         int64_t d2 = int64_t(dx) * dx + int64_t(dy) * dy + int64_t(dz) * dz;
-        if (ms < allow_ || d2 < 9000LL * 9000)
+        change_ = std::max({std::abs(dx), std::abs(dy), std::abs(dz)});
+        if (ms < allow_ || d2 < int64_t(threshold) * threshold)
             return false;
         if (ms - first_ > 430) {
             first_ = ms;
@@ -66,6 +68,12 @@ public:
         allow_ = ms + 2600;
         return true;
     }
+
+private:
+    int change_ = 0;
+
+public:
+    int Change() const { return change_; }
 
 private:
     int px_ = 0, py_ = 0, pz_ = 0;
@@ -137,7 +145,8 @@ struct Pose {
 class Behavior {
 public:
     explicit Behavior(uint32_t seed = 1) : seed_(seed ? seed : 1) {}
-    Pose Step(int64_t now, unsigned events, Phase phase, bool offline, Mood sentiment, int peak) {
+    Pose Step(int64_t now, unsigned events, Phase phase, bool offline, Mood sentiment, int peak,
+              int napSeconds = 90) {
         Pose pose;
         pose.phase = phase;
         pose.offline = offline;
@@ -171,7 +180,7 @@ public:
                 React(now, greetings[pets_++ % 4], 1800);
             } else if (events & Talk)
                 React(now, Mood::Curious, 1200);
-            if (now - last_ >= 90000 && !sleeping_) {
+            if (now - last_ >= int64_t(napSeconds) * 1000 && !sleeping_) {
                 sleeping_ = true;
                 last_ = now;
             }

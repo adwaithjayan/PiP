@@ -45,10 +45,10 @@ struct VoiceKey {
     }
     return row[N] / (N * K);
   }
-  bool Match(const Signature &s) const {
+  bool Match(const Signature &s, int threshold=65) const {
     int votes = 0;
     for (const auto &key : examples)
-      if (Distance(key, s) < 65)
+      if (Distance(key, s) < threshold)
         votes++;
     return votes >= 2;
   }

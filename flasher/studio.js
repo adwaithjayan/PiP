@@ -1,179 +1,311 @@
-// Web Serial talks only to an application that answers the PiP handshake.
-// The bootloader connection is always closed before opening this session.
-const defaults = Array.from({length:18}, (_,i)=>i+1).concat([1,100,0,0,0,0,0,0,0,0]);
-const pinNames = ['Talk','Mic WS','Mic SCK','Mic SD','Amp DIN','Amp BCLK','Amp LRC','I²C SDA','I²C SCL','Vol +','Vol −','Touch A','Case LED','SD SCK','SD MOSI','SD MISO','SD CS','Touch B'];
-const fieldNames=['pixels','brightness','extra','sd','second','zone','weather','lat','lon','startpage'];
-const pinSelects = pinNames.map((label,i)=>{
-  const item=document.createElement('label');
-  item.textContent=label;
-  const select=document.createElement('select');
-  select.id='pin'+i;
-  for(let p=1;p<=18;p++)if((i===2)===(p===3))select.add(new Option('GPIO '+p,p));
-  select.disabled=i===2;
-  item.append(select);
-  $('pinlist').append(item);
-  select.onchange=()=>{
-    const original=Number(select.dataset.value);
-    const other=pinSelects.find(s=>s!==select&&s.value===select.value);
-    if(other){
-      other.value=String(original);
-      other.dataset.value=other.value;
-      note('Swapped '+label+' and '+pinNames[pinSelects.indexOf(other)]+'. Check the new wiring before saving.');
-    }
-    select.dataset.value=select.value;
-    markDirty();
-  };
-  return select;
-});
-function note(value,fail=false){
-  $('usbstatus').textContent=value;
+// The settings port and the ROM flashing port must never be open together.
+const fields=PROFILE_FIELDS;
+const defaults=Array.from({length:18},(_,i)=>i+1).concat([1,100,0,0,0,0,0,0,0,0]);
+const initial={name:'PiP',...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v[0]]))};
+const pinNames=['Talk','Mic WS','Mic SCK','Mic SD','Amp DIN','Amp BCLK','Amp LRC','I²C SDA','I²C SCL','Volume +','Volume −','Touch A','Case LED','SD SCK','SD MOSI','SD MISO','SD CS','Touch B'];
+const options=['pixels','brightness','extra','sd','second','zone','weather','lat','lon','startpage'];
+const bounds=[[1,8],[5,100],[0,1],[0,1],[0,1],[-720,840],[0,1],[-9000,9000],[-18000,18000],[0,2]];
+const cardStates=['Idle','Playing','Card error','Check WAV file','Checking','Card ready','Folders ready','Folder error'];
+let device=null,port=null,reader,writer,reading,exchange,pollTimer,sequence=0,opening=false,closing=false,dirty=false,saving=false;
+let legacy=false;
+function note(msg,fail=false){
+  $('usbstatus').hidden=!msg;
+  $('usbstatus').textContent=msg;
   $('usbstatus').className=fail?'error':'';
 }
-function markDirty(){
+function changed(){
+  dirty=true;
   $('saved').textContent='Unsaved changes';
   $('confirm').checked=false;
   $('save').disabled=true;
 }
-function loadLayout(config){
-  if(!Array.isArray(config)||config.length!==28) throw Error('Unexpected firmware configuration.');
-  pinSelects.forEach((s,i)=>{s.value=String(config[i]);s.dataset.value=s.value;});
-  fieldNames.forEach((id,i)=>{
-    const v=config[18+i],f=$(id);
-    if(f.type==='checkbox')f.checked=!!v;
-    else f.value=['lat','lon'].includes(id)?v/100:v;
-  });
+function drawMap(){
+  $('wiring').replaceChildren();
+  for(const [i,select] of pinSelects.entries()){
+    const row=document.createElement('div');
+    row.className='wire';
+    row.style.setProperty('--wire',['#1b8067','#cb7439','#4273a2','#8875b1'][i%4]);
+    row.innerHTML='<span></span><i></i><span></span>';
+    row.firstChild.textContent='GPIO '+select.value;
+    row.lastChild.textContent=pinNames[i];
+    $('wiring').append(row);
+  }
+}
+const pinSelects=pinNames.map((name,i)=>{
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent=name;
+  select.id='pin'+i;
+  for(let p=1;p<=18;p++)if((i===2)===(p===3))select.add(new Option('GPIO '+p,p));
+  select.disabled=i===2;
+  label.append(select);$('pinlist').append(label);
+  select.onchange=()=>{
+    const other=pinSelects.find(el=>el!==select&&el.value===select.value);
+    if(other){
+      other.value=select.dataset.value;
+      other.dataset.value=other.value;
+      note('Swapped '+name+' and '+pinNames[pinSelects.indexOf(other)]+'. Check both wires.');
+    }
+    select.dataset.value=select.value;
+    changed();drawMap();
+  };
+  return select;
+});
+for(const [key,[,low,high]] of Object.entries(fields)){
+  const el=$(key);
+  if(el.type!=='number')continue;
+  el.min=low;el.max=high;el.required=true;
+  const hint=document.createElement('span');
+  hint.className='limits';hint.textContent=low+' – '+high;
+  el.after(hint);
+}
+function validate(config,profile){
+  if(!Array.isArray(config)||config.length!==28||!config.every(Number.isInteger))throw Error('Expected 28 whole-number settings.');
+  const pins=config.slice(0,18);
+  if(pins[2]!==3||new Set(pins).size!==18||pins.some(v=>v<1||v>18))throw Error('Duplicate or reserved pin.');
+  bounds.forEach(([low,high],i)=>{if(config[i+18]<low||config[i+18]>high)throw Error('Invalid '+options[i]);});
+  if(legacy)return;
+  if(!profile||typeof profile.name!=='string'||profile.name.length>16||!/^[a-z]+( [a-z]+)*$/i.test(profile.name))throw Error('Use 1–16 letters and single spaces for the assistant name.');
+  for(const [key,[,low,high]] of Object.entries(fields)){
+    if(!Number.isInteger(profile[key])||profile[key]<low||profile[key]>high)throw Error('Invalid '+key);
+  }
+}
+function loadLayout(config,profile=initial){
+  validate(config,profile);
+  pinSelects.forEach((el,i)=>el.dataset.value=el.value=String(config[i]));
+  function fill(key,v){
+    const el=$(key);
+    if(el.type==='checkbox')el.checked=!!v;
+    else el.value=String(['lat','lon'].includes(key)?v/100:v);
+  }
+  options.forEach((key,i)=>fill(key,config[18+i]));
+  for(const key of Object.keys(initial))fill(key,profile[key]);
+  drawMap();
   $('confirm').checked=false;
   $('save').disabled=true;
-  $('saved').textContent='Active settings';
+  dirty=false;
 }
-function values(){
-  if(!$('form').reportValidity())throw Error('Complete all settings first.');
-  const pin=pinSelects.map(s=>Number(s.value));
-  if(new Set(pin).size!==18||pin[2]!==3)throw Error('Duplicate or reserved GPIO.');
-  const opts=fieldNames.map(id=>{
-    const f=$(id);
-    if(f.type==='checkbox')return Number(f.checked);
-    return Math.round(Number(f.value)*(['lat','lon'].includes(id)?100:1));
-  });
-  return pin.concat(opts);
+function settings(){
+  for(const el of $('controls').querySelectorAll('input,select')){
+    if((legacy&&el.closest('[data-v2]'))||el.validity.valid)continue;
+    tab(el.closest('article').id);
+    el.reportValidity();throw Error('Check the highlighted field.');
+  }
+  function read(key){
+    const el=$(key);
+    if(el.type==='checkbox')return Number(el.checked);
+    return Math.round(Number(el.value)*(['lat','lon'].includes(key)?100:1));
+  }
+  const config=pinSelects.map(s=>Number(s.value)).concat(options.map(read));
+  const profile={name:$('name').value};
+  for(const key of Object.keys(fields))profile[key]=read(key);
+  validate(config,profile);
+  return legacy?{config}:{schema:2,config,profile};
 }
-let port=null, off=false, readStream,writer,exchange,task,timeout,trainTimer;
+function metrics(id,values){
+  $(id).replaceChildren();
+  for(const [label,value] of Object.entries(values)){
+    const box=document.createElement('div'),b=document.createElement('b');
+    b.textContent=value??'—';
+    box.append(label,b);$(id).append(box);
+  }
+}
+function state(data){
+  device=data;
+  const live=data?.live||{};
+  const memory=v=>Number.isInteger(v)?Math.round(v/1024)+' KiB':null;
+  const space=v=>v>=0?v+' MiB':null;
+  const mode=data?.local?'Pet only':data?.ready?'Online and idle':'Connecting or busy';
+  $('deviceInfo').textContent=data?'PiP '+data.version+' · '+mode:'Awaiting a USB connection';
+  $('wakeInfo').textContent=data?(data.step?'Say your phrase · '+data.step+' of 3':data.trained?'Personal phrase saved':'Hi ESP only'):'Connect PiP to check training status.';
+  $('wakeLabel').textContent='Hey '+(data?.profile?.name||(legacy?'Lumi':'PiP'));
+  metrics('metrics',{'Wi-Fi':live.rssi!=null?live.rssi+' dBm':data?.local?'Offline':null,'Internal RAM free':memory(live.heap),'PSRAM free':memory(live.psram),'Volume':live.volume!=null?live.volume+'%':null,'RGB mode':['Mood','Status','Off'][live.light],'Personal phrase':data?(data.trained?'Saved':'Unset'):null});
+  metrics('inputs',{'OLED':live.oled?'0x'+live.oled.toString(16).toUpperCase():data?.live?'No response':null,'MPU6050':data?.live?(live.imu?'Detected':'No response'):null,'Touch since last poll':['Idle','Pad A','Pad B','Both pads'][live.touch]});
+  metrics('cardInfo',{'Card':data?.live?(live.sd?cardStates[live.card]:'Disabled'):null,'Capacity':space(live.total),'Free space':space(live.free)});
+  $('micLevel').value=live.mic>=0?live.mic:0;
+  $('micValue').textContent=live.mic>=0?Math.round(live.mic/327.68)+'%':data?.live?'Inactive':'—';
+  $('motionLevel').value=live.delta||0;
+  $('motionValue').textContent=live.imu?String(live.delta):'—';
+  for(const b of document.querySelectorAll('[data-cmd]')){
+    const cmd=b.dataset.cmd;
+    b.type='button';
+    const card=['music','check','prepare'].includes(cmd);
+    const test=['display','led','speaker','mic','check','prepare'].includes(cmd);
+    const stop=cmd==='music'&&live.card===1;
+    b.disabled=!data||saving||(legacy&&test)||
+      (cmd==='train'&&(!data.ready||data.step||data.pending))||
+      (cmd==='pet'&&(data.local||data.pending||dirty))||
+      (['mic','speaker'].includes(cmd)&&(!data.local||live.busy))||
+      (card&&(!data.local||!(legacy?data.config[21]:live.sd)||(!stop&&(live.busy||data.pending))));
+  }
+}
 function connected(){
-  $('configConnect').hidden=!!port;
-  $('configDisconnect').hidden=!port;
-  $('form').hidden=!port;
-  $('connect').disabled=!!port||busy||!available;
-  $('localFile').disabled=!!port||!!loader||busy||!available;
-  $('configConnect').disabled=!!loader||busy||!available;
-  $('connection').textContent=port?'USB connected':'USB offline';
+  const on=!!device;
+  $('configConnect').hidden=on;
+  $('configDisconnect').hidden=!on;
+  $('configDisconnect').disabled=saving;
+  $('connect').disabled=$('localFile').disabled=on||opening||busy||!!loader||!available;
+  $('configConnect').disabled=opening||!!loader||busy||!available;
+  $('connection').textContent=on?'USB connected':opening?'Connecting…':'Disconnected';
+  $('connection').className=on?'online':'';
+  $('controls').disabled=!on||saving;
+  $('savebar').hidden=!on;
+  $('factory').disabled=saving;
+  $('confirm').disabled=saving;
+  $('export').disabled=$('import').disabled=!on||saving;
+  document.querySelectorAll('[data-v2]').forEach(el=>el.hidden=legacy);
+  $('songInfo').textContent=legacy?'Use a 24 kHz, 16-bit mono or stereo PCM file named /LUMI.WAV.':'Copy a 24 kHz, 16-bit mono or stereo PCM WAV to /PIP/MUSIC/START.WAV. PiP also accepts the original /LUMI.WAV.';
 }
-async function shutdown(){
-  off=true;
-  clearInterval(trainTimer);
-  clearTimeout(timeout);
-  if(exchange){exchange.reject(new Error('USB disconnected.'));exchange=null;}
-  try{await readStream?.cancel();}catch{}
-  try{await task;}catch{}
-  try{writer?.releaseLock();}catch{}
-  try{await port?.close();}catch{}
-  port=writer=readStream=task=null;
-  connected();
+function finish(error,data){
+  const pending=exchange;
+  if(!pending)return;
+  clearTimeout(pending.timer);exchange=null;
+  if(error)pending.reject(error);else pending.resolve(data);
 }
 async function listen(){
   const decoder=new TextDecoder();
   let pending='';
   try{
-    while(!off){
-      const {value,done}=await readStream.read();
+    while(!closing){
+      const {value,done}=await reader.read();
       if(done)break;
       pending+=decoder.decode(value,{stream:true});
-      const lines=pending.split('\n');
-      pending=lines.pop().slice(-1024);
+      const lines=pending.split('\n');pending=lines.pop().slice(-2048);
       for(const line of lines){
-        const pos=line.indexOf('@LUMI ');
-        if(pos<0||!exchange)continue;
-        let data;
-        try{data=JSON.parse(line.slice(pos+6));}catch{continue;}
-        if(data.device!=='lumi-s3-zero')continue;
-        const e=exchange;exchange=null;clearTimeout(timeout);
-        if(!['ok','saved'].includes(data.result))e.reject(Error(String(data.result)));
-        else e.resolve(data);
+        if(!exchange)continue;
+        const marker=exchange.old?'@LUMI ':'@PIP ';
+        const at=line.indexOf(marker);
+        if(at<0)continue;
+        let d;
+        try{d=JSON.parse(line.slice(at+marker.length));}catch{continue;}
+        if(!d||d.device!==(exchange.old?'lumi-s3-zero':'pip-s3-zero'))continue;
+        if(!exchange.old&&(d.id!==exchange.id||d.schema!==2))continue;
+        if(!['ok','saved'].includes(d.result))finish(Error(String(d.result)));
+        else finish(null,d);
       }
     }
-  } catch{} finally{
-    readStream.releaseLock();
-    if(!off){note('Board disconnected. Reconnect after it restarts.',true);setTimeout(shutdown,0);}
+  }catch{}finally{
+    reader.releaseLock();
+    if(!closing){
+      finish(Error('USB disconnected.'));
+      setTimeout(()=>{if(port&&!closing)shutdown('Board disconnected. Reconnect after it restarts.',true);},0);
+    }
   }
 }
-async function send(cmd,fields={}){
-  if(exchange||!writer) throw Error('Wait for the current USB request.');
+function send(cmd,extra={},old=legacy,delay=3500){
   return new Promise((resolve,reject)=>{
-    exchange={resolve,reject};
-    timeout=setTimeout(()=>{exchange=null;reject(Error('No PiP response. Install 1.2 first, reset normally and reconnect.'));},3600);
-    writer.write(new TextEncoder().encode('\n@LUMI '+JSON.stringify({cmd,...fields})+'\n')).catch(e=>{
-      clearTimeout(timeout);exchange=null;reject(e);
-    });
+    if(exchange||closing||!writer)return reject(Error('Wait for the current request.'));
+    const id=++sequence;
+    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running Beta 1 or Beta 2.')),delay);
+    exchange={id,old,resolve,reject,timer};
+    const line='\n'+(old?'@LUMI ':'@PIP ')+JSON.stringify({cmd,id,...extra})+'\n';
+    writer.write(new TextEncoder().encode(line)).catch(e=>{if(exchange?.id===id)finish(e);});
   });
 }
-function state(data){
-  $('deviceInfo').textContent='PiP '+data.version+' · '+(data.local?'Pet only':data.ready?'Online and idle':'Connecting or busy');
-  $('wakeInfo').textContent=data.step?'Say your phrase · '+data.step+' of 3':data.trained?'Personal phrase saved':'Hi ESP only';
-  $('train').disabled=!data.ready||!!data.step;
-  $('music').disabled=!data.local||!data.config[21];
+let polling=null;
+async function request(cmd,extra){
+  if(polling)await polling;
+  return send(cmd,extra);
+}
+async function shutdown(msg,fail=false){
+  if(closing)return;
+  closing=true;clearInterval(pollTimer);finish(Error('USB disconnected.'));
+  try{await reader?.cancel();await reading;}catch{}
+  try{writer?.releaseLock();}catch{}
+  try{await port?.close();}catch{}
+  port=writer=reader=reading=polling=null;
+  opening=closing=legacy=saving=false;
+  state(null);connected();loadLayout(defaults);
+  tab(sectionId);
+  note(msg,fail);
 }
 $('configConnect').onclick=async()=>{
-  if(port||busy||loader)return;
-  $('configConnect').disabled=true;
+  if(opening||port||busy||loader)return;
+  opening=true;connected();note('');
   try{
     const p=await navigator.serial.requestPort();
     await p.open({baudRate:115200,bufferSize:8192});
-    port=p;off=false;
-    readStream=p.readable.getReader();writer=p.writable.getWriter();task=listen();
-    note('Reading settings from the board…');
-    const data=await send('read');
-    state(data);loadLayout(data.config);connected();
-    note(data.pending?'Saved changes take effect after a power cycle.':'Connected. You can now change settings and control the screen.');
-    trainTimer=setInterval(async()=>{
-      if(!port||exchange)return;
-      try{state(await send('read'));}catch{clearInterval(trainTimer);}
-    },1800);
+    port=p;
+    reader=p.readable.getReader();writer=p.writable.getWriter();reading=listen();
+    note('Reading settings from PiP…');
+    let data;
+    try{data=await send('read',{},false,1400);}
+    catch(e){
+      if(!e.message.startsWith('No response'))throw e;
+      legacy=true;data=await send('read');
+    }
+    validate(data.config,data.profile);
+    loadLayout(data.config,data.profile);
+    opening=false;state(data);connected();
+    $('saved').textContent=data.pending?'Restart required':'Current settings';
+    if(['installPage','start','help'].includes(sectionId))tab('dashboard');else tab(sectionId);
+    note(data.pending?'Saved changes apply after a power cycle.':legacy?'Beta 1 connected. Install Beta 2 for diagnostics, calibration and nicknames.':'');
+    pollTimer=setInterval(()=>{
+      if(!device||exchange||closing||saving||polling)return;
+      polling=send('read').then(state).catch(e=>{
+        if(!closing)shutdown(e.message,true);
+      }).finally(()=>{polling=null;});
+    },800);
   }catch(e){
-    await shutdown();
-    note(e.name==='NotFoundError'?'No port chosen.':e.message,true);
+    await shutdown(e.name==='NotFoundError'?'No port selected.':e.message,e.name!=='NotFoundError');
   }
 };
-$('configDisconnect').onclick=async()=>{await shutdown();note('USB disconnected.');};
+$('configDisconnect').onclick=()=>{
+  if(!saving&&(!dirty||confirm('Discard unsaved edits and disconnect?')))shutdown('USB disconnected.');
+};
 $('form').onsubmit=async e=>{
   e.preventDefault();
-  if(!$('confirm').checked)return;
+  if(!device||saving||!$('confirm').checked)return;
   try{
-    let config=values();
-    $('save').disabled=true;
-    await send('save',{config});
+    const payload=settings();
+    saving=true;connected();$('save').disabled=true;
+    const reply=await request('save',payload);
+    if(reply.result!=='saved')throw Error('Save was not confirmed.');
+    if(!legacy&&(JSON.stringify(reply.config)!==JSON.stringify(payload.config)||
+        Object.keys(payload.profile).some(key=>reply.profile?.[key]!==payload.profile[key])))throw Error('Readback differs. Reconnect and check the saved settings.');
+    dirty=false;state(reply);
     $('saved').textContent='Saved · restart required';
-    note('Saved. Disconnect USB power, match your wiring to these pins, then reconnect.');
-    $('confirm').checked=false;
-  }catch(e){note(e.message,true);$('save').disabled=false;}
+    note('Saved. Disconnect power, match the wiring to the new layout and restart PiP.');
+  }catch(e){note(e.message,true);}
+  finally{saving=false;$('confirm').checked=false;$('save').disabled=true;connected();state(device);}
 };
-for(const id of fieldNames)$(id).oninput=markDirty;
+$('controls').addEventListener('input',changed);
 $('confirm').onchange=()=>{$('save').disabled=!$('confirm').checked;};
-$('factory').onclick=()=>{loadLayout(defaults);markDirty();note('Defaults loaded in the editor. Save to apply.');};
-$('localzone').onclick=()=>{$('zone').value=-new Date().getTimezoneOffset();markDirty();};
+$('factory').onclick=()=>{loadLayout(defaults);changed();note('Defaults loaded. Review all settings before saving.');};
+$('pinReset').onclick=()=>{pinSelects.forEach((s,i)=>s.dataset.value=s.value=String(i+1));drawMap();changed();};
+$('localzone').onclick=()=>{$('zone').value=-new Date().getTimezoneOffset();changed();};
+$('export').onclick=()=>{
+  try{
+    const payload={board:'pip-s3-zero',...settings()};
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+    link.download='PiP-settings.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }catch(e){note(e.message,true);}
+};
+$('import').onclick=()=>$('load').click();
+$('load').onchange=async()=>{
+  try{
+    const file=$('load').files[0];
+    if(!file)return;
+    if(file.size>8192)throw Error('Choose a PiP settings JSON file.');
+    const payload=JSON.parse(await file.text());
+    if(!device||payload.board!=='pip-s3-zero'||(payload.schema??1)!==(legacy?1:2))throw Error('Wrong board or settings version.');
+    validate(payload.config,payload.profile);
+    loadLayout(payload.config,legacy?initial:payload.profile);
+    changed();tab('hardware');note('Settings imported. Check the new wiring map and confirm before saving.');
+  }catch(e){note(e.message,true);}
+  finally{$('load').value='';}
+};
 for(const btn of document.querySelectorAll('[data-cmd]')){
   btn.onclick=async()=>{
-    const action=btn.dataset.cmd;
-    if(action==='forget'&&!window.confirm('Erase your personal wake phrase from this board?'))return;
-    if(action==='pet'&&!window.confirm('Restart in offline pet mode? A normal reset restores Wi-Fi.'))return;
+    const cmd=btn.dataset.cmd;
+    const warning={prepare:'Create missing folders on the inserted card?',forget:'Erase the trained wake phrase?',pet:'Restart offline until the next reset?'}[cmd];
+    if(warning&&!confirm(warning))return;
     try{
-      const data=await send(action,action==='sync'?{utc:Math.floor(Date.now()/1000)}:{});
-      state(data);
-      note(({sync:'Clock synced. The UTC offset is set below.',train:'Watch the OLED and say Hey Lumi three times, pausing between examples.',forget:'Check the OLED for confirmation.',music:'Check the OLED for playback status.',pet:'Restarting into pet mode.'})[action]||'Display command sent.');
+      const reply=await request(cmd,cmd==='sync'?{utc:Math.floor(Date.now()/1000)}:{});
+      state(reply);
+      note(({sync:'Clock synced.',train:'Watch the OLED and pause between examples.',forget:'Check the OLED for confirmation.',music:'Check the card status and OLED.',pet:'Restarting offline.',mic:'Speak now for three seconds, then listen for playback.',display:'Check the OLED for stripes.',led:'Check for red, green and blue.',speaker:'Listen for the speaker test.',prepare:'Check the card status for confirmation.',check:'Reading card information…'})[cmd]||'Display command sent.');
     }catch(e){note(e.message,true);}
   };
 }
-loadLayout(defaults);
-connected();
-$('customize').onclick=()=>{
-  tab('settings');$('settings').scrollIntoView({block:'start'});
-  if(loader)note('Choose Disconnect in the flash controls first. Wait for a normal reboot.',true);
-};
+window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=true;}});
+setupNavigation();loadLayout(defaults);state(null);connected();tab('installPage');

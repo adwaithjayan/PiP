@@ -86,7 +86,7 @@ public:
         ready_ = true;
         return "WAKE SAVED";
       }
-      if (ready_ && key_.Match(sig)) {
+      if (ready_ && key_.Match(sig, Active().wake)) {
         matched = true;
         quiet_ = now + 2500;
         return "I HEARD YOU";

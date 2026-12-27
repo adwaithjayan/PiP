@@ -24,7 +24,7 @@ public:
         led_strip_handle_t handle = nullptr;
         auto err = led_strip_new_rmt_device(&strip, &rmt, &handle);
         if (err != ESP_OK) {
-            ESP_LOGW("Pip", "RGB on GPIO%d unavailable: %s", int(pin), esp_err_to_name(err));
+            ESP_LOGW("PiP", "RGB on GPIO%d unavailable: %s", int(pin), esp_err_to_name(err));
             return false;
         }
         handle_ = handle;
@@ -43,7 +43,7 @@ public:
         if (err == ESP_OK)
             err = led_strip_refresh(handle_);
         if (err != ESP_OK) {
-            ESP_LOGW("Pip", "RGB on GPIO%d disabled: %s", int(pin_), esp_err_to_name(err));
+            ESP_LOGW("PiP", "RGB on GPIO%d disabled: %s", int(pin_), esp_err_to_name(err));
             Stop();
             return;
         }

@@ -1,37 +1,42 @@
 import { ESPLoader, Transport } from 'esptool-js';
 
-const $ = id => document.getElementById(id);
+
 const bytes4MB = 4 * 1024 * 1024;
 let loader, transport, image, busy = false, updateOnly = false;
 const fullWarning = $('warning').textContent;
 const available = Boolean(navigator.serial && globalThis.crypto?.subtle);
 
 const repo = 'https://github.com/adwaithjayan/PiP';
-const beta = 'v1.2.0-beta.1';
+const beta = 'v'+VERSION;
 const bundled = Boolean($('firmware').textContent.trim());
 const releases = RELEASES;
 let localImage;
 const descriptions = {
-  'v1.1':['Stable · RGB lights', 'An expressive OLED pet with touch reactions, RGB status lights and XiaoZhi voice chat.'],
-  'v1.0':['Original', 'The original PiP with ten expressions, touch and motion reactions, a timer and voice chat.'],
-  [beta]:['Beta · USB settings', 'Teach “Hey Lumi”, change the pins, show a clock or weather and play a WAV from microSD. Experimental.']
+  'v1.1':['Stable','RGB status lights','Touch, motion and XiaoZhi voice chat with built-in and external RGB support.'],
+  'v1.0':['Original','Original pet','Ten expressions, a five-minute timer, motion reactions and XiaoZhi chat.'],
+  'v1.2.0-beta.1':['Beta 1','USB settings','Custom pins, a personal wake phrase, clock, weather and WAV playback.'],
+  [beta]:['Beta 2','Studio & calibration','Live diagnostics, assistant nicknames, audio and gesture calibration, and SD setup.']
 };
 const pickers = [];
 const startingTag = new URLSearchParams(location.search).get('version');
 let selected = releases.find(r => r.tag===startingTag) ||
   releases.find(r => r.tag===(bundled ? beta : 'v1.1'));
-for (const r of releases) {
-  const [name, summary] = descriptions[r.tag];
+for (const r of [...releases].sort((a,b)=>Number(b.tag===beta)-Number(a.tag===beta))) {
+  const [name, title, summary] = descriptions[r.tag];
   r.notes = repo+'/releases/tag/'+r.tag;
   r.download = repo+'/releases/download/'+r.tag+'/Pip-S3-Zero.bin';
-  $('version').add(new Option(r.tag+'  ·  '+name, r.tag));
-  const card = document.createElement('section');
-  card.innerHTML='<h3></h3><p></p><div class="actions"><button>Choose version</button><a>Release</a><a>Download .bin</a></div>';
-  card.querySelector('h3').textContent='PiP '+r.tag+' · '+name;
+  $('version').add(new Option(r.tag+'  ·  '+title, r.tag));
+  const card=document.createElement('div');
+  card.className='releaseRow';
+  card.innerHTML='<b></b><div><h3></h3><p></p></div><div class="actions"><a data-icon="download">.bin</a><button>Choose</button></div>';
+  card.querySelector('b').textContent=r.tag;
+  card.querySelector('h3').textContent=title;
   card.querySelector('p').textContent=summary;
-  card.querySelector('a').href=r.notes;
-  card.querySelectorAll('a')[1].href=r.download;
+  card.querySelector('a').href=r.download;
+  card.querySelector('a').setAttribute('aria-label','Download '+r.tag+' .bin');
   const btn=card.querySelector('button');
+  btn.dataset.tag=r.tag;
+  btn.setAttribute('aria-label','Select '+r.tag);
   btn.onclick=()=>{
     if(busy||loader)return;
     selectVersion(r);
@@ -48,17 +53,22 @@ function selectVersion(r) {
   image=null;
   $('version').value=r.tag;
   $('target').textContent='PiP '+r.tag;
-  $('headline').textContent=r.tag===beta?'Meet Lumi.':'Meet PiP.';
-  $('summary').textContent=descriptions[r.tag][1];
+  $('channel').textContent=descriptions[r.tag][0];
+  $('channel').className='tag '+(r.tag.includes('beta')?'beta':r.tag==='v1.0'?'original':'');
+  for(const b of pickers) {
+    b.setAttribute('aria-pressed',b.dataset.tag===r.tag);
+    b.textContent=b.dataset.tag===r.tag?'Selected':'Choose';
+  }
+  $('summary').textContent=descriptions[r.tag][2];
   $('notes').href=r.notes;
   $('binLink').href=r.download;
   $('binLink').textContent='Download '+r.tag+' .bin';
   $('checksum').textContent=r.sha256;
-  $('ssid').textContent=r.tag===beta?'Lumi-XXXX':'Pip-XXXX';
-  $('wireInfo').textContent=r.tag===beta?'These are the default pins. Check USB settings if you changed them.':
+  $('ssid').textContent=r.tag==='v1.2.0-beta.1'?'Lumi-XXXX':r.tag===beta?'PiP-XXXX':'Pip-XXXX';
+  $('wireInfo').textContent=r.tag.includes('beta')?'These are the default pins. Check Hardware for any saved changes.':
     'Fixed wiring for '+r.tag+'. '+(r.tag==='v1.0'?'RGB lights require v1.1 or later. ':'')+'The second pad, microSD and USB settings require v1.2 beta.';
   chooseWrite(false);
-  if(available) info('Use desktop Chrome or Edge and a USB data cable. Connecting restarts PiP.');
+  if(available) info('Use a USB data cable and desktop Chrome or Edge. Connecting to flash restarts PiP.');
 }
 $('version').onchange=()=>{
   if(!busy&&!loader)selectVersion(releases.find(r=>r.tag===$('version').value));
@@ -92,14 +102,6 @@ $('chooseFile').onchange=async()=>{
   }
 };
 
-function tab(id) {
-  for (const button of document.querySelectorAll('nav button')) {
-    const active = button.dataset.id === id;
-    button.setAttribute('aria-pressed', active);
-    $(button.dataset.id).hidden = !active;
-  }
-}
-for (const b of document.querySelectorAll('nav button')) b.onclick = () => tab(b.dataset.id);
 function info(text, style='') {
   $('info').textContent = text;
   $('info').className = style;
@@ -110,6 +112,8 @@ function ui(running) {
   $('localFile').disabled=busy||!!loader||!available;
   for(const b of pickers)b.disabled=busy||!!loader;
   $('configConnect').disabled=busy||!!loader||!available;
+  $('connection').textContent=loader?'Flash mode':'Disconnected';
+  $('connection').className=loader?'online':'';
   $('connect').hidden = !!loader;
   $('connect').disabled = busy || !available;
   for (const id of ['backup', 'release', 'consent']) $(id).hidden = !loader;
@@ -202,7 +206,7 @@ $('connect').onclick = async () => {
   } catch(e) {
     await close();
     if (e.name === 'NotFoundError') info('No port selected. Connect when ready.');
-    else info('No flash written. '+e.message+' See Help for recovery steps.', 'error');
+    else info('No flash written. '+e.message+' See Troubleshooting for recovery steps.', 'error');
   }
 };
 $('agree').onchange = () => ui(busy);
@@ -250,8 +254,9 @@ $('install').onclick = async () => {
     // esptool-js verifies the written data on an unsecured ESP32-S3 before returning.
     try {await loader.after('hard_reset');}catch{}
     await close();
-    info('PiP '+selected.tag+' installed and verified. Press RESET if needed, then follow First boot.', 'good');
+    info('PiP '+selected.tag+' installed and verified. Press RESET if needed, then open Setup guide.', 'good');
     tab('start');
+    note('PiP '+selected.tag+' installed and verified. Press RESET if needed.');
   } catch(e) {
     await close();
     info('Installation did not finish. Use BOOT and RESET to reconnect, then retry. '+e.message,'error');

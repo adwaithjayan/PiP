@@ -1,16 +1,19 @@
-# PiP for the Waveshare ESP32-S3-Zero
+![PiP, an OLED companion for the Waveshare ESP32-S3-Zero](docs/banner.svg)
 
-PiP is a pocket pet with a 128 × 64 OLED face. Tap it for expressions, shake it for a dizzy face or use the microphone and speaker to chat with XiaoZhi. The pet, gestures, local timer and microphone test work without Wi-Fi.
+# PiP
 
-**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [GitHub releases](https://github.com/adwaithjayan/PiP/releases)
+PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, stroke the touch pad for hearts, or shake the board to make PiP dizzy. The face, timer, microphone test and microSD playback work offline. Pair with XiaoZhi for online conversations.
 
-![PiP face and RGB preview](flasher/Pip.gif)
+**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
 
-| Choose a version in PiP Studio | Features | GitHub firmware |
+| Firmware | What you get | Merged firmware |
 | --- | --- | --- |
-| [v1.1 · stable](https://adwaithjayan.github.io/PiP/?version=v1.1) | Original pet plus RGB feedback and optional case light | [Download .bin](https://github.com/adwaithjayan/PiP/releases/download/v1.1/Pip-S3-Zero.bin) |
-| [v1.0 · original](https://adwaithjayan.github.io/PiP/?version=v1.0) | Ten expressions, touch, motion, timer and XiaoZhi | [Download .bin](https://github.com/adwaithjayan/PiP/releases/download/v1.0/Pip-S3-Zero.bin) |
-| [v1.2.0-beta.1 · Lumi](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | USB settings, personal wake phrase, swipe gestures, clock, weather and microSD | [Download .bin](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.1/Pip-S3-Zero.bin) |
+| [v1.1 · stable](https://adwaithjayan.github.io/PiP/?version=v1.1) | The original pet and RGB feedback. Default on the website | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.1/Pip-S3-Zero.bin) |
+| [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | USB diagnostics, calibration, assistant nickname, SD setup and all Beta 1 features | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.2/Pip-S3-Zero.bin) |
+| [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Custom pins, personal wake phrase, clock, weather and WAV playback | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.1/Pip-S3-Zero.bin) |
+| [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Original expressions, gestures, voice chat and timer | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.0/Pip-S3-Zero.bin) |
+
+Beta 2 has passed software tests. Physical verification on the S3-Zero is pending. Save a backup first and lower the speaker volume before testing.
 
 ## Flash over USB
 
@@ -46,18 +49,58 @@ Use a stable power supply for the amplifier. Power an external strip from an ade
 ## Using PiP
 
 - **Offline pet** — Hold the external Talk switch while resetting, then release it once the face appears. Tap for an expression, double-tap for hearts, triple-tap for a five-minute timer or hold for a nap. Hold Volume + to record and play a short microphone test. A normal reset restores network operation.
-- **Voice chat** — Reset normally. Join the displayed Pip-XXXX or Lumi-XXXX hotspot with its temporary password. Open [192.168.4.1](http://192.168.4.1) and set up 2.4 GHz Wi-Fi. Pair at [xiaozhi.me](https://xiaozhi.me/) with the code on the OLED. Set the agent name and English voice there. Use **Hi ESP**, the Talk button or a double-tap. Voice conversations are processed online.
+- **Voice chat** — Reset normally. Join the displayed PiP-XXXX (Lumi-XXXX on Beta 1) hotspot with its temporary password. Open [192.168.4.1](http://192.168.4.1) and set up 2.4 GHz Wi-Fi. Pair at [xiaozhi.me](https://xiaozhi.me/) with the code on the OLED. Set the agent name and English voice there. Use **Hi ESP**, the Talk button or a double-tap. Voice conversations are processed online.
 
-### Lumi beta
+## PiP Studio
 
-The beta has been built and tested in software. It still needs a physical S3-Zero test.
+![PiP Studio firmware page with the release selector and supported board](docs/studio.png)
 
-- **USB settings** — After flashing, reset normally and open **USB settings → Read from device**. Changing a GPIO swaps its current assignment. Check both, save, disconnect power and match the wiring before reconnecting. GPIO3 and 21 are fixed. GPIO19 and 20 stay available for USB. The beta supports one to eight external pixels.
-- **Hey Lumi** — While paired and idle, press **Teach** and say the same phrase three times. Watch the OLED and leave a clear pause between samples. The device saves voice features locally. Personal detection is experimental, depends on the speaker and can miss a phrase or wake by mistake. **Hi ESP** remains active. Use **Forget phrase** to remove the trained pattern.
-- **Affection** — Touch the first pad for about half a second and release for hearts. A single TTP223 measures contact time. Enable the second pad and sweep across both within 370 ms to detect a swipe in either direction.
-- **Clock and weather** — Double-press Volume + to change screens. Set the UTC offset in minutes, save and restart. Use **Sync time** over USB if offline. Adjust the offset manually for daylight saving. Weather requires Wi-Fi and opt-in city coordinates. These go to [Open-Meteo](https://open-meteo.com/) when the weather page is active. The device checks at most every 30 minutes.
-- **Voice commands** — After waking PiP online, say “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on the returned English transcript. Pet mode restarts offline until the next normal reset.
-- **Local playback** — Enable microSD, put a 24 kHz, 16-bit mono or stereo PCM file called LUMI.WAV in the root of a FAT32 card, then boot into pet-only mode. Double-press Volume − to play or stop. The ESP32-S3 lacks Bluetooth Classic A2DP, so phone speaker streaming is unavailable.
+**Connect to flash** enters the bootloader. **Connect device** reads a running Beta 1 or Beta 2 over Web Serial. Disconnect the flasher and reset normally before using the editor. Studio does not require a Wi-Fi password. Editing is disabled until the board answers.
+
+| Page | Beta 2 controls |
+| --- | --- |
+| Overview | Read Wi-Fi signal, available memory, volume and wake status. Change the display, restart offline or export a settings file. |
+| Hardware | Swap two GPIO assignments, review the wiring map and set display address, contrast, rotation, microphone gain or volume limit. |
+| Diagnostics | Check the OLED and RGB light. Watch microphone peaks, motion and pad readings. Run an offline speaker or three-second microphone test. |
+| Pet & touch | Adjust stroke duration, swipe window, shake threshold and nap delay. Mute or enable built-in gesture sounds. |
+| Assistant | Name the assistant, teach or erase a personal phrase and adjust its matching threshold. |
+| Lighting | Control brightness and mirror the onboard light to one to eight WS2812B pixels. |
+| Clock & weather | Pick the first screen, set the UTC offset, sync time over USB and optionally set city coordinates. |
+| MicroSD | Check capacity, create PiP folders, play or stop one WAV file in pet-only mode. |
+
+After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. Beta 1 settings are read automatically on first use. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
+
+### Assistant and gestures
+
+PiP is the device name. The assistant nickname defaults to PiP on a fresh installation. Use **Assistant** to choose a name such as Lumi. After saving and restarting, pair the board, wait for it to be idle and press **Teach**. Say “Hey Lumi” three times, watching the OLED and pausing between samples. Renaming alone does not retrain the detector. The board stores local voice features and keeps “Hi ESP” available. This experimental feature may miss a phrase or wake by mistake.
+
+After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on English transcripts returned by XiaoZhi. Online conversations and the wake label can go to XiaoZhi. The cloud voice, persona and music provider remain managed by XiaoZhi.
+
+By default, touch the first pad for half a second and release for hearts. A single digital TTP223 measures contact time. For directional swipes, enable the second pad and sweep over both within 370 ms. The timing is adjustable. Touch sensitivity itself depends on the module.
+
+### Time and weather
+
+Double-press Volume + to cycle through the face, clock and weather. Set a UTC offset in minutes and adjust manually for daylight saving. Use USB time sync when offline. Weather requires Wi-Fi and opt-in city coordinates. PiP sends them to [Open-Meteo](https://open-meteo.com/) when you show weather, at most every 30 minutes.
+
+### MicroSD
+
+Enable SD in Studio and save. Disconnect power, insert a FAT32 card, then boot into pet-only mode. Reconnect in Studio, open **MicroSD** and choose **Check card**. **Create PiP folders** asks for confirmation before creating missing directories. It never formats a card or overwrites a file.
+
+```text
+/PIP/
+  MUSIC/START.WAV
+  SOUNDS/
+  ALARMS/
+  THEMES/
+  ANIM/
+  CONFIG/
+```
+
+Copy a 24 kHz, 16-bit PCM WAV, mono or stereo, to `/PIP/MUSIC/START.WAV` using a card reader. Power down before removing the card. Double-press Volume − to play or stop. If START.WAV is missing, PiP tries the original `/LUMI.WAV`. The remaining folders are reserved. Playlists, music streaming and scheduled alarms are outside this release.
+
+### Files and privacy
+
+JSON export includes the current settings and any city coordinates, excluding Wi-Fi credentials and wake features. Import validates the layout, requires the matching schema and waits for manual confirmation before saving. A full flash backup can include passwords and personal voice data. Keep it private.
 
 ## Build and test
 
@@ -75,6 +118,8 @@ npm run build
 ```
 
 The firmware is `.build/xiaozhi/build/merged-binary.bin`. For host tests only, run `python3 tools/prepare.py --prepare-only` and `sh tools/test.sh` on Linux with a C++17 compiler. The test suite uses AddressSanitizer and UndefinedBehaviorSanitizer.
+
+Run `npm run site` in `flasher/` to bundle the hosted site from the published catalog without a local firmware build. To test it, use Python with Playwright and Chromium and run `python3 tools/test_studio.py` from the project root.
 
 The self-contained installer is `flasher/out/Install-Pip.html`. It embeds your local beta image. The hosted `index.html` defaults to v1.1. Only approved release hashes are supported. Each entry in `flasher/releases.json` pins the version, digest and staging commit used by the release workflow. The workflow verifies existing assets and attaches missing firmware to existing releases.
 

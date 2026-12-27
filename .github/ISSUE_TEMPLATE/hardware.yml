@@ -1,0 +1,31 @@
+name: Device or Studio problem
+description: Report a reproducible problem with the firmware, wiring or USB editor.
+body:
+  - type: markdown
+    attributes:
+      value: Keep Wi-Fi passwords, pairing codes, location, raw logs and flash backups private.
+  - type: input
+    id: version
+    attributes:
+      label: PiP firmware version
+      placeholder: v1.2.0-beta.2
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Board, modules, changed pins and browser version
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the boot mode and what you expected to see.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened
+      description: Include relevant messages with private information removed.
+    validations:
+      required: true

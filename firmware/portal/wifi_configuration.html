@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lumi · Connect to Wi-Fi</title>
+<title>PiP · Connect to Wi-Fi</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#152723;color:#f9f7e6;font:16px/1.5 system-ui,sans-serif}
 main{max-width:440px;padding:clamp(22px,6vw,36px);margin:3vh auto}header{display:flex;align-items:center;gap:12px;font-weight:800;font-size:22px;letter-spacing:-1px}
@@ -13,17 +13,17 @@ button{background:#ccf69d;color:#17342a;font-weight:700;border:0;cursor:pointer;
 #status{color:#ffce90;font-size:14px;margin:10px 0}footer{margin-top:25px;font-size:13px;color:#b6c9be}
 </style>
 <main>
-<header><svg viewBox="0 0 60 40" fill="currentColor" aria-hidden="true"><path d="M30 11Q12 5 19 2Q28 0 30 8Q33 0 43 1Q46 8 30 11"/><rect x="6" y="13" width="12" height="18" rx="6"/><rect x="42" y="13" width="12" height="18" rx="6"/><path d="M24 29Q30 38 36 29" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>Lumi</header>
+<header><svg viewBox="0 0 60 40" fill="currentColor" aria-hidden="true"><path d="M30 11Q12 5 19 2Q28 0 30 8Q33 0 43 1Q46 8 30 11"/><rect x="6" y="13" width="12" height="18" rx="6"/><rect x="42" y="13" width="12" height="18" rx="6"/><path d="M24 29Q30 38 36 29" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>PiP</header>
 <h1>Connect to Wi-Fi</h1>
-<p>Choose your 2.4 GHz network. Lumi will remember it on this device.</p>
+<p>Choose your 2.4 GHz network. PiP will remember it on this device.</p>
 <form id="join">
 <label for="nearby">Nearby networks</label>
 <div class="row"><select id="nearby"><option>Searching…</option></select><button type="button" id="scan">Refresh</button></div>
 <label for="ssid">Network name</label><input id="ssid" maxlength="32" required autocomplete="off" autocapitalize="none" spellcheck="false">
 <label for="pass">Password</label><div class="row"><input id="pass" type="password" maxlength="64" autocomplete="off"><button type="button" id="show">Show</button></div>
-<button id="go">Connect Lumi</button><p id="status" role="status"></p>
+<button id="go">Connect PiP</button><p id="status" role="status"></p>
 </form>
-<footer>Voice conversations use XiaoZhi online. For offline pet mode, hold the Talk button while resetting Lumi, then release it when the face appears.</footer>
+<footer>Voice conversations use XiaoZhi online. For offline pet mode, hold the Talk button while resetting PiP, then release it when the face appears.</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id), networks=$('nearby'), pass=$('pass'), ssid=$('ssid'), msg=$('status');

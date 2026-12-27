@@ -1,11 +1,13 @@
 #pragma once
-#include <cmath>
 #include <driver/sdspi_host.h>
 #include <driver/spi_master.h>
 #include <esp_vfs_fat.h>
 #include <cJSON.h>
 #include <sdmmc_cmd.h>
+#include <sys/stat.h>
 #include <atomic>
+#include <cerrno>
+#include <cmath>
 #include <ctime>
 #include "application.h"
 #include "config.h"
@@ -14,28 +16,49 @@
 namespace pip {
 class Card {
 public:
-    enum class State { Stopped, Playing, Error, BadFile };
+    enum class State { Stopped, Playing, Error, BadFile, Checking, Ready, Prepared, FolderError };
+    enum class Action { Play, Check, Prepare };
+    std::atomic<int> total{-1}, freeSpace{-1};
+    bool Busy() const { return Playing() || state.load() == State::Checking; }
     std::atomic<State> state{State::Stopped};
     std::atomic<bool> stop{false};
     bool Playing() const { return state.load() == State::Playing; }
-    void Toggle() {
-        if (Playing()) {
-            stop = true;
+    void Toggle(Action action = Action::Play) {
+        if (Busy()) {
+            if (Playing() && action == Action::Play)
+                stop = true;
             return;
         }
         stop = false;
-        state = State::Playing;
+        total = freeSpace = -1;
+        request_ = action;
+        state = action == Action::Play ? State::Playing : State::Checking;
         if (xTaskCreate(
                 [](void* ptr) {
                     auto* card = static_cast<Card*>(ptr);
                     card->state = card->Stream();
                     vTaskDelete(nullptr);
                 },
-                "lumi-sd", 6144, this, 3, nullptr) != pdPASS)
+                "pip-sd", 6144, this, 3, nullptr) != pdPASS)
             state = State::Error;
     }
 
 private:
+    Action request_ = Action::Play;
+    // Create short FAT names on explicit request only. Never format, truncate or overwrite.
+    static bool Prepare() {
+        for (auto path :
+             {"/music/PIP", "/music/PIP/MUSIC", "/music/PIP/SOUNDS", "/music/PIP/ALARMS",
+              "/music/PIP/THEMES", "/music/PIP/ANIM", "/music/PIP/CONFIG"}) {
+            struct stat info{};
+            if (stat(path, &info) == 0) {
+                if (!S_ISDIR(info.st_mode))
+                    return false;
+            } else if (errno != ENOENT || mkdir(path, 0755) != 0)
+                return false;
+        }
+        return true;
+    }
     State Stream() {
         sdmmc_host_t host = SDSPI_HOST_DEFAULT();
         host.max_freq_khz = 10000;
@@ -57,33 +80,46 @@ private:
         sdmmc_card_t* sd = nullptr;
         State out = State::Error;
         if (esp_vfs_fat_sdspi_mount("/music", &host, &slot, &cfg, &sd) == ESP_OK) {
-            FILE* f = fopen("/music/LUMI.WAV", "rb");
-            out = State::BadFile;
-            Wave wav;
-            if (f && wav.Open(f)) {
-                out = State::Stopped;
-                auto codec = Board::GetInstance().GetAudioCodec();
-                auto& service = Application::GetInstance().GetAudioService();
-                std::vector<int16_t> samples(960);
-                while (wav.remaining && !stop) {
-                    size_t size = std::min<uint32_t>(wav.remaining, 960 * wav.channels);
-                    samples.resize(size / 2);
-                    if (fread(samples.data(), 1, size, f) != size) {
-                        out = State::BadFile;
-                        break;
-                    }
-                    wav.remaining -= size;
-                    if (wav.channels == 2) {
-                        for (size_t i = 0; i < size / 4; i++)
-                            samples[i] = (int(samples[i * 2]) + samples[i * 2 + 1]) / 2;
-                        samples.resize(size / 4);
-                    }
-                    service.KeepOutputAlive();
-                    codec->OutputData(samples);
-                }
+            uint64_t bytes = 0, available = 0;
+            if (esp_vfs_fat_info("/music", &bytes, &available) == ESP_OK) {
+                total = bytes >> 20;
+                freeSpace = available >> 20;
             }
-            if (f)
-                fclose(f);
+            if (request_ == Action::Prepare)
+                out = Prepare() ? State::Prepared : State::FolderError;
+            else if (request_ == Action::Check)
+                out = State::Ready;
+            else {
+                FILE* f = fopen("/music/PIP/MUSIC/START.WAV", "rb");
+                if (!f)
+                    f = fopen("/music/LUMI.WAV", "rb");  // Original Beta 1 card
+                out = State::BadFile;
+                Wave wav;
+                if (f && wav.Open(f)) {
+                    out = State::Stopped;
+                    auto codec = Board::GetInstance().GetAudioCodec();
+                    auto& service = Application::GetInstance().GetAudioService();
+                    std::vector<int16_t> samples(960);
+                    while (wav.remaining && !stop) {
+                        size_t size = std::min<uint32_t>(wav.remaining, 960 * wav.channels);
+                        samples.resize(size / 2);
+                        if (fread(samples.data(), 1, size, f) != size) {
+                            out = State::BadFile;
+                            break;
+                        }
+                        wav.remaining -= size;
+                        if (wav.channels == 2) {
+                            for (size_t i = 0; i < size / 4; i++)
+                                samples[i] = (int(samples[i * 2]) + samples[i * 2 + 1]) / 2;
+                            samples.resize(size / 4);
+                        }
+                        service.KeepOutputAlive();
+                        codec->OutputData(samples);
+                    }
+                }
+                if (f)
+                    fclose(f);
+            }
             esp_vfs_fat_sdcard_unmount("/music", sd);
         }
         spi_bus_free(id);
@@ -146,7 +182,7 @@ public:
                     self->running_ = false;
                     vTaskDelete(nullptr);
                 },
-                "lumi-weather", 10240, this, 2, nullptr) != pdPASS)
+                "pip-weather", 10240, this, 2, nullptr) != pdPASS)
             running_ = false;
     }
     int Temperature() const { return degrees_.load(); }

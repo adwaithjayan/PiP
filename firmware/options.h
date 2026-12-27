@@ -32,7 +32,7 @@ struct Options {
 
 enum class Page { Pet, Clock, Weather };
 enum class Intent { None, PetOnly, Face, Clock, Weather };
-inline Intent Command(std::string_view text) {
+inline Intent Command(std::string_view text, std::string_view name = "Lumi") {
     char buf[65]{};
     unsigned n = 0;
     bool space = false;
@@ -51,8 +51,17 @@ inline Intent Command(std::string_view text) {
         buf[n++] = c;
     }
     std::string_view s(buf, n);
-    if (s.substr(0, 9) == "hey lumi ")
-        s.remove_prefix(9);
+    if (s.substr(0, 4) == "hey " && name.size() <= 16 && s.size() > 4 + name.size() &&
+        s[4 + name.size()] == ' ') {
+        for (size_t i = 0; i < name.size(); ++i) {
+            char c = name[i];
+            if (c >= 'A' && c <= 'Z')
+                c += 'a' - 'A';
+            if (s[i + 4] != c)
+                return Intent::None;
+        }
+        s.remove_prefix(5 + name.size());
+    }
     if (s.substr(0, 7) == "please ")
         s.remove_prefix(7);
     if (s.size() > 7 && s.substr(s.size() - 7) == " please")
@@ -72,20 +81,20 @@ inline Intent Command(std::string_view text) {
 // detect the order of rising edges and suppress the button library's later tap.
 class Stroke {
 public:
-    int Step(int64_t now, bool a, bool b) {
+    int Step(int64_t now, bool a, bool b, int stroke = 350, int swipe = 370) {
         int event = 0;
         if (a && !left_) {
             since_ = now;
-            if (now - right_at_ <= 370 && !bounced_)
+            if (now - right_at_ <= swipe && !bounced_)
                 event = -1;
             left_at_ = now;
         }
         if (b && !right_ && !(a && !left_)) {
-            if (now - left_at_ <= 370 && !bounced_)
+            if (now - left_at_ <= swipe && !bounced_)
                 event = 1;
             right_at_ = now;
         }
-        if (!a && left_ && !bounced_ && now - since_ >= 350 && now - since_ < 950)
+        if (!a && left_ && !bounced_ && now - since_ >= stroke && now - since_ < 950)
             event = 2;
         if (event) {
             bounced_ = true;

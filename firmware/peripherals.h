@@ -19,7 +19,7 @@ public:
         bus.glitch_ignore_cnt = 7;
         bus.flags.enable_internal_pullup = 1;
         if (i2c_new_master_bus(&bus, &bus_) != ESP_OK) {
-            ESP_LOGW("Pip", "I2C unavailable; continuing with audio and buttons");
+            ESP_LOGW("PiP", "I2C unavailable; continuing with audio and buttons");
             return;
         }
         Probe();
@@ -28,18 +28,44 @@ public:
         if (!bus_)
             return;
         if (!oled_) {
-            oled_ = Attach(0x3c, 0x3d);
+            const int opt = Active().address;
+            oled_ = Attach(opt == 2 ? 0x3d : 0x3c, opt == 1 ? 0x3c : 0x3d);
+            const bool flip = Active().flip;
             if (oled_) {
                 // SSD1306 128 x 64, internal charge pump, horizontal addressing.
-                const uint8_t init[] = {0,    0xae, 0xd5, 0x80, 0xa8, 63,   0xd3, 0,    0x40,
-                                        0x8d, 0x14, 0x20, 0,    0xa1, 0xc8, 0xda, 0x12, 0x81,
-                                        0x7f, 0xd9, 0xf1, 0xdb, 0x40, 0xa4, 0xa6, 0x2e, 0xaf};
+                const uint8_t init[] = {0,
+                                        0xae,
+                                        0xd5,
+                                        0x80,
+                                        0xa8,
+                                        63,
+                                        0xd3,
+                                        0,
+                                        0x40,
+                                        0x8d,
+                                        0x14,
+                                        0x20,
+                                        0,
+                                        uint8_t(flip ? 0xa0 : 0xa1),
+                                        uint8_t(flip ? 0xc0 : 0xc8),
+                                        0xda,
+                                        0x12,
+                                        0x81,
+                                        0x7f,
+                                        0xd9,
+                                        0xf1,
+                                        0xdb,
+                                        0x40,
+                                        0xa4,
+                                        0xa6,
+                                        0x2e,
+                                        0xaf};
                 power_ = -1;
                 if (!Write(oled_, init, sizeof(init)))
                     Drop(oled_);
             }
             if (!oled_)
-                ESP_LOGW("Pip", "No SSD1306 at 0x3C or 0x3D");
+                ESP_LOGW("PiP", "No SSD1306 at 0x3C or 0x3D");
         }
         if (!imu_) {
             imu_ = Attach(0x68, 0x69);
@@ -53,7 +79,7 @@ public:
                 return;
             }
             motion_ = Motion{};
-            ESP_LOGI("Pip", "MPU6050 ready");
+            ESP_LOGI("PiP", "MPU6050 ready");
         }
     }
     bool Shaken(int64_t ms) {
@@ -65,8 +91,11 @@ public:
             return false;
         }
         auto axis = [&](int k) { return static_cast<int16_t>((raw[k] << 8) | raw[k + 1]); };
-        return motion_.Sample(ms, axis(0), axis(2), axis(4));
+        return motion_.Sample(ms, axis(0), axis(2), axis(4), Active().shake);
     }
+    int Oled() const { return oled_ ? address_ : 0; }
+    bool Imu() const { return imu_ != nullptr; }
+    int MotionDelta() const { return imu_ ? motion_.Change() : 0; }
     void Present(const Frame& f, bool dim, bool blank) {
         if (!oled_)
             return;
@@ -74,7 +103,7 @@ public:
         bool changed = power_ != power;
         if (changed) {
             const uint8_t mode[] = {0, static_cast<uint8_t>(blank ? 0xae : 0xaf), 0x81,
-                                    static_cast<uint8_t>(dim ? 0x08 : 0x7f)};
+                                    static_cast<uint8_t>(dim ? 0x08 : Active().contrast)};
             if (!Write(oled_, mode, sizeof(mode))) {
                 Drop(oled_);
                 return;
@@ -96,7 +125,7 @@ private:
     i2c_master_dev_handle_t oled_ = nullptr, imu_ = nullptr;
     Frame last_;
     Motion motion_;
-    int power_ = -1;
+    int power_ = -1, address_ = 0;
     i2c_master_dev_handle_t Attach(uint8_t a, uint8_t b) {
         for (uint8_t addr : {a, b}) {
             if (i2c_master_probe(bus_, addr, 25) != ESP_OK)
@@ -107,7 +136,9 @@ private:
             cfg.scl_speed_hz = 400000;
             i2c_master_dev_handle_t dev = nullptr;
             if (i2c_master_bus_add_device(bus_, &cfg, &dev) == ESP_OK) {
-                ESP_LOGI("Pip", "Found I2C device at 0x%02x", addr);
+                ESP_LOGI("PiP", "Found I2C device at 0x%02x", addr);
+                if (addr == 0x3c || addr == 0x3d)
+                    address_ = addr;
                 return dev;
             }
         }

@@ -1,7 +1,7 @@
 #pragma once
 #include <driver/gpio.h>
 #include <nvs.h>
-#include "options.h"
+#include "profile.h"
 namespace pip {
 template <class T>
 inline bool LoadRecord(const char* key, T& record) {
@@ -22,15 +22,19 @@ inline bool SaveRecord(const char* key, const T& record) {
     nvs_close(h);
     return ok;
 }
-inline const Options& Config() {
-    static const Options active = [] {
-        Options v;
-        if (!LoadRecord("layout1", v) || !v.Valid())
-            return Options{};
-        return v;
+inline const Profile& Active() {
+    static const Profile active = [] {
+        Profile p;
+        if (LoadRecord("profile2", p) && p.Valid())
+            return p;
+        Options first;
+        if (LoadRecord("layout1", first))
+            return Profile::Upgrade(first);
+        return Profile{};
     }();
     return active;
 }
+inline const Options& Config() { return Active().pins; }
 inline gpio_num_t Pin(int label) { return static_cast<gpio_num_t>(Config()[label - 1]); }
 constexpr gpio_num_t STATUS_RGB = GPIO_NUM_21;
 }  // namespace pip
