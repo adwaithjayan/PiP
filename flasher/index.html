@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PiP Studio • S3-Zero</title>
+<style>
+:root{--paper:#f5f4e9;--ink:#18382f;--mute:#47645b;--line:#cdd4c5;--lime:#d4f992}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+header,main,footer{width:min(1030px,90vw);margin:auto}header{display:flex;align-items:center;gap:11px;height:94px;border-bottom:1px solid var(--line)}
+header b{font-size:32px;letter-spacing:-2px}svg{width:42px}a{color:inherit;text-underline-offset:3px}
+.mono,small,code{font:600 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.04em}
+header small{margin-left:auto;text-align:right}h1,h2,h3{margin:0;line-height:1.1}h1{font-size:clamp(36px,4.2vw,57px);letter-spacing:-.055em}h2{font-size:29px;letter-spacing:-1px}h3{font-size:19px;letter-spacing:-.4px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;padding:44px 0}
+.demo{margin:0;position:relative;overflow:hidden;border-radius:25px;background:#c2d9c4;aspect-ratio:1.26;display:flex;align-items:center;justify-content:center;background-image:radial-gradient(#90b69e 0.85px,transparent 1px);background-size:14px 14px}
+.demo:before,.demo:after{content:"+";position:absolute;font:22px monospace;top:13px;left:20px;color:var(--mute)}.demo:after{left:auto;right:20px}
+.oled{position:relative;padding:4%;width:72%;border-radius:25px;background:#2a4a40;box-shadow:0 9px 0 #19382e,0 19px 22px #0d291b36,inset 0 2px 1px #fffffe52;margin-top:-5%}
+.oled img{background:#000;width:100%;display:block;border-radius:11px;image-rendering:pixelated;}
+figcaption{position:absolute;bottom:5%;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.kicker{color:#397353;margin:0 0 10px;text-transform:uppercase;letter-spacing:.1em}
+p{margin:12px 0 20px;color:var(--mute)}button{font:inherit;font-weight:650;color:var(--ink);border:1px solid #9bad9f;background:transparent;cursor:pointer;padding:13px 17px;border-radius:11px}
+button:hover{background:#e3eddb}button:disabled{cursor:default;opacity:.62}button:focus-visible,a:focus-visible{outline:3px solid #bb6d23;outline-offset:3px}
+.primary{background:var(--ink);color:#fff;border:0}.primary:hover{background:#275142}
+.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}#info{font-size:14px;margin:13px 0 0;min-height:22px}#info.error{color:#973c1a}#info.good{color:#1c6243;font-weight:600}
+#warning{color:#7b361d;font-size:14px}progress{accent-color:#286842;width:100%;height:10px}input{accent-color:var(--ink);width:17px;height:17px;vertical-align:middle}label{display:block;font-size:14px}
+nav{border-block:1px solid var(--line);display:flex;gap:6px;padding:10px 0}nav button{border:0;flex:1;padding:10px 6px;font-size:15px}nav [aria-pressed=true]{background:var(--lime)}
+article{padding:30px 0 20px;min-height:270px}article p{max-width:780px}table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;margin:10px 0 20px}
+th,td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{text-transform:uppercase;letter-spacing:.09em;font-size:11px;background:#e4ebdd}td:first-child{font-weight:650;width:24%}td:last-child{color:var(--mute)}code{font-size:14px;letter-spacing:0;overflow-wrap:anywhere}
+ol{padding-left:22px;margin:20px 0}li{padding:5px 12px;max-width:810px}li::marker{font-weight:bold}
+td i{display:inline-block;width:12px;height:12px;background:var(--c);border:1px solid #1234;border-radius:50%;margin-right:8px}summary{cursor:pointer;font-weight:600}details{padding:12px 0}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:260px;overflow:auto;background:#eeeede;padding:14px;border-radius:10px}
+footer{padding:16px 0 36px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+[hidden]{display:none!important}
+@media(max-width:720px){header{height:69px}.hero{display:flex;flex-direction:column;gap:24px;align-items:stretch;padding:22px 0}.demo{aspect-ratio:1.54}.oled{width:61%;border-radius:18px;margin-top:-6%;padding:3.5%}.oled img{border-radius:7px}figcaption{font-size:10px;bottom:4%}td,th{padding:10px 5px}table{font-size:13px}th{font-size:10px}nav button{font-size:13px}header small{font-size:11px}code{font-size:12px}.actions button{flex:1}article{padding-top:24px}}
+header b span{font-weight:400;color:var(--mute)}nav{flex-wrap:wrap}nav button{white-space:nowrap}
+#settings h2,#releases h2{margin-bottom:6px}.panelHead,.pair,.fields{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.pair,.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;margin:16px 0}
+.fields{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}#pinlist{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+#settings section,#releases section{border-radius:18px;background:#e6eddf;border:1px solid #d5dfce;padding:22px;margin:12px 0}
+#settings .pair section{margin:0}select,input[type=number]{display:block;width:100%;margin:5px 0 0;height:43px;background:var(--paper);border:1px solid #97ad9f;border-radius:9px;color:var(--ink);font:inherit;padding:10px}
+#settings label{font-weight:600;margin:10px 0 6px}#settings .fields label{margin:0}
+#settings .actions button,#settings .fields button{padding:10px 13px;font-size:14px}
+#settings .error{color:#a02c1f}#connection{background:var(--lime);padding:6px 12px;border-radius:20px}
+#settings #usbstatus{position:sticky;top:4px;border-left:4px solid #579168;background:var(--paper);padding:10px;z-index:1;font-weight:600}
+#save{margin-top:12px}#settings small,#releases small{display:block;margin:2px 0 10px}
+@media(max-width:720px){nav button{flex:1 0 28%;font-size:13px;padding:9px 2px}.pair,.fields{grid-template-columns:1fr}.panelHead{gap:5px}#settings section,#releases section{padding:14px}#pinlist{grid-template-columns:1fr 1fr}.fields input,.fields select,.fields label{min-width:0}.actions button{font-size:14px;padding:12px 8px}}
+#firmwareChoice{margin:17px 0 18px}
+#firmwareChoice label{font-weight:700}
+#version{display:block;width:100%;padding:12px 10px;font:inherit;font-weight:600;background:#fdfdf7;color:var(--ink);border:1px solid #8eaa93;border-radius:10px;margin:6px 0}
+#firmwareChoice a,#localFile{font-size:14px}
+#localFile{border:0;text-decoration:underline;text-underline-offset:3px;padding:4px 0;font-weight:400}
+#firmwareChoice .panelHead{gap:4px 10px}
+#summary{min-height:3em;margin:8px 0;font-size:15px}
+#releaseList{display:grid;gap:12px;margin:20px 0}
+#releaseList section{margin:0}
+#releaseList p{margin:8px 0 14px}
+#releaseList a{font-size:14px}
+#releaseList button{padding:8px 14px}
+#version:focus-visible{outline:3px solid #bb6d23;outline-offset:2px}
+@media(max-width:520px){header b{font-size:24px;letter-spacing:-1px}header small{font-size:9px}header svg{width:33px}header{gap:6px}#version{font-size:15px}header b{white-space:nowrap}.hero>div{min-width:0}}
+</style>
+</head>
+<body>
+<header><svg viewBox="0 0 60 40" fill="currentColor" aria-hidden="true"><path d="M30 11Q12 5 19 2Q28 0 30 8Q33 0 43 1Q46 8 30 11"/><rect x="6" y="13" width="12" height="18" rx="6"/><rect x="42" y="13" width="12" height="18" rx="6"/><path d="M24 29Q30 38 36 29" stroke="currentColor" fill="none" stroke-width="3"/></svg><b>PiP <span>Studio</span></b>
+<small>WAVESHARE ESP32-S3-ZERO<br>4 MB FLASH / 2 MB PSRAM</small></header>
+<main>
+<section class="hero">
+<figure class="demo"><div class="oled"><img src="data:image/gif;base64,__GIF__" alt="PiP and a simulated LED changing with touch, listening, thinking, speech and sleep"></div><figcaption>OLED + RGB LED preview</figcaption></figure>
+<div><div class="mono kicker">ESP32-S3 &nbsp; / &nbsp; OLED companion</div>
+<h1 id="headline">Meet PiP.</h1>
+<p id="summary">A pocket pet with expressive eyes and XiaoZhi voice chat.</p>
+<div id="firmwareChoice">
+<div class="panelHead"><label for="version">Firmware version</label><a id="notes" target="_blank" rel="noopener">Release notes</a></div>
+<select id="version"></select>
+<div class="panelHead"><a id="binLink">Download .bin</a>
+<button id="localFile">Use downloaded .bin</button><input hidden type="file" id="chooseFile" accept=".bin"></div>
+</div>
+<div class="actions"><button id="connect" class="primary">Connect to flash</button><button id="customize">Edit settings</button><button id="backup" hidden>Save backup</button><button id="release" hidden>Disconnect</button></div>
+<section id="consent" hidden>
+<p id="warning">Full install replaces firmware and saved settings. Choose Save backup first to check for a compatible PiP update.</p>
+<label><input id="agree" type="checkbox"> This is my 4 MB S3-Zero. Install <strong id="target"></strong>.</label>
+<div class="actions"><button id="install" class="primary" disabled>Install PiP</button></div>
+</section>
+<progress id="bar" max="100" value="0" hidden></progress>
+<p role="status" id="info">Use desktop Chrome or Edge and a USB data cable. Connecting restarts PiP.</p>
+</div></section>
+<nav aria-label="Guide">
+<button data-id="settings" aria-pressed="false">USB settings</button>
+<button data-id="wire" aria-pressed="true">Wiring</button>
+<button data-id="start" aria-pressed="false">First boot</button>
+<button data-id="play" aria-pressed="false">Controls</button>
+<button data-id="help" aria-pressed="false">Help</button>
+<button data-id="releases" aria-pressed="false">Releases</button></nav>
+<article id="settings" hidden>
+<div class="panelHead"><h2>Device settings</h2><small id="connection">USB offline</small></div>
+<p>Use the running PiP 1.2 beta firmware. Exit the flasher first, reset the board normally, then choose the USB port. Settings stay on the board. This page never asks for your Wi-Fi password.</p>
+<div class="actions"><button id="configConnect" class="primary">Read from device</button><button id="configDisconnect" hidden>Disconnect USB</button></div>
+<p id="usbstatus" role="status">If you have v1.0 or v1.1, update the firmware first.</p>
+<form id="form" hidden>
+<div class="pair"><section><h3>Controls</h3><p id="deviceInfo"></p>
+<div class="actions"><button type="button" data-cmd="face">Face</button><button type="button" data-cmd="clock">Clock</button><button type="button" data-cmd="weather">Weather</button><button type="button" data-cmd="sync">Sync time</button><button type="button" data-cmd="music" id="music">Play / stop SD</button><button type="button" data-cmd="pet">Restart offline</button></div>
+<p>Restart offline turns off Wi-Fi until the next normal reset.</p></section>
+<section><h3>Teach “Hey Lumi”</h3><p id="wakeInfo"></p>
+<p>Experimental. With the board paired and idle, press Teach. Say your phrase into the board microphone three times, with a clear pause after each. Check the OLED. Only voice features are stored. Hi ESP stays active.</p>
+<div class="actions"><button id="train" type="button" data-cmd="train" class="primary">Teach</button><button type="button" data-cmd="forget">Forget phrase</button></div></section></div>
+<section><h3>Display and location</h3>
+<div class="fields"><label>First screen<select id="startpage"><option value="0">Pet</option><option value="1">Clock</option><option value="2">Weather</option></select></label>
+<label>UTC offset in minutes<input required id="zone" type="number" min="-720" max="840" step="1"></label><button type="button" id="localzone">Use computer offset</button></div>
+<label><input type="checkbox" id="weather"> Allow weather requests to Open-Meteo</label>
+<p>Use approximate city coordinates, rounded to two decimals. The board sends them to <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> when showing weather online. Check their terms for commercial use.</p>
+<div class="fields"><label>Latitude<input id="lat" type="number" step="0.01" min="-90" max="90" required></label><label>Longitude<input id="lon" type="number" step="0.01" min="-180" max="180" required></label></div></section>
+<section><h3>Lighting and accessories</h3>
+<div class="fields"><label>Light intensity (%)<input id="brightness" type="number" min="5" max="100" required></label><label>External WS2812B count<input id="pixels" type="number" min="1" max="8" required></label></div>
+<label><input id="extra" type="checkbox"> Mirror the onboard light on an external LED or short strip</label>
+<label><input id="second" type="checkbox"> Use a second TTP223 for swipes</label>
+<label><input id="sd" type="checkbox"> Enable microSD playback in pet-only mode</label></section>
+<section><h3>GPIO assignments</h3><p>Changing a pin swaps its previous assignment. Check both signals. The mic clock on GPIO3 and onboard RGB on GPIO21 are fixed. USB pins 19 and 20 stay reserved. Power down before moving wires.</p>
+<div class="fields" id="pinlist"></div></section>
+<div class="panelHead"><b id="saved">Active settings</b><button id="factory" type="button">Load defaults</button></div>
+<label><input type="checkbox" id="confirm"> I have checked all assignments and will disconnect power before rewiring.</label>
+<button id="save" class="primary" type="submit" disabled>Save to board</button>
+</form></article>
+<article id="releases" hidden><h2>Choose a version</h2>
+<p>Select a release, connect by USB and save a backup. The download is automatic. If you already have a GitHub release file, choose Use downloaded .bin to load it locally. PiP Studio verifies the SHA-256 checksum before connecting to the bootloader. Each download is a merged firmware image for address 0x0.</p>
+<div id="releaseList"></div>
+<p><a href="https://github.com/adwaithjayan/PiP">Source and build guide</a></p></article>
+<article id="wire">
+<h2>Wire your S3-Zero</h2><p id="wireInfo"></p>
+<p>Use the printed pin labels. Every module shares GND. The OLED and the motion sensor share both I²C lines. GPIO numbers below refer to the board labels.</p>
+<table><thead><tr><th>Part</th><th>Signal pins</th><th>Power and other pins</th></tr></thead><tbody>
+<tr><td>0.96″ SSD1306<br>128 × 64 I²C</td><td>SDA → 8<br>SCL → 9</td><td>VCC → 3V3<br>GND → GND</td></tr>
+<tr><td>MPU6050</td><td>SDA → 8<br>SCL → 9</td><td>VCC → 3V3 on a 3.3 V compatible module<br>GND and AD0 → GND</td></tr>
+<tr><td>TTP223</td><td>OUT → 12</td><td>VCC → 3V3, GND → GND<br>Momentary, active high</td></tr>
+<tr><td>INMP441</td><td>WS → 2<br>SCK → 3<br>SD → 4</td><td>VDD → 3V3<br>GND and L/R → GND</td></tr>
+<tr><td>MAX98357A</td><td>DIN → 5<br>BCLK → 6<br>LRC → 7</td><td>VIN → 5V, GND → GND<br>Use the breakout’s enabled default SD and GAIN settings.</td></tr>
+<tr><td>4 Ω, 3 W speaker</td><td>Amplifier OUT+ and OUT−</td><td>Keep both terminals isolated from GND and GPIO.</td></tr>
+<tr><td>RGB status light</td><td>GPIO21</td><td>The Waveshare S3-Zero has a built-in WS2812. It needs no wiring. See Controls for colors and optional case lighting.</td></tr>
+<tr><td>Optional case LED</td><td>GPIO13</td><td>One to eight WS2812B pixels. Use a 74AHCT125 level shifter and 330 Ω series resistor to DIN. See Controls.</td></tr>
+<tr><td>Optional TTP223 B</td><td>OUT → 18</td><td>3V3 and GND. Place beside A. Enable both pads in USB settings.</td></tr>
+<tr><td>Optional microSD</td><td>SCK → 14<br>MOSI → 15<br>MISO → 16<br>CS → 17</td><td>Use a 3.3 V SPI breakout with pull-ups and common GND. Enable microSD in USB settings.</td></tr>
+<tr><td>Push buttons</td><td>Talk → 1<br>Volume + → 10<br>Volume − → 11</td><td>Other side of each normally open switch → GND. Use the touch pad for chat if you have no Talk switch.</td></tr>
+</tbody></table>
+<p>Use a stable USB supply with adequate current for the amplifier. Keep the speaker volume low during the first test. Use 3.3 V logic on all GPIO pins.</p>
+</article>
+<article id="start" hidden><h2>Choose how to start</h2>
+<p><b>Updating from PiP 1.0 or 1.1?</b> Use Save backup after connecting. A matching backup changes the button to Update PiP, which keeps device settings. If the button still says Install PiP, proceeding replaces the firmware and saved settings.</p>
+<p><b>Pet only.</b> Hold your external Talk button on GPIO1, tap RESET and release Talk when the face appears. PiP skips Wi-Fi and cloud activation until the next normal restart.</p>
+<p><b>Check audio offline.</b> In pet-only mode, hold Volume + for 1.5 seconds. Release it and speak when you see <b>MIC TEST</b>. PiP plays the three-second clip back through the speaker. This test runs in memory.</p>
+<h3>For voice conversations</h3>
+<ol>
+<li>Reset with Talk released. On first boot, look for <b id="ssid">Pip-XXXX</b> and a temporary 12-digit Wi-Fi password on the OLED. Press Talk or double-tap the touch pad to bring the setup screen back.</li>
+<li>Connect your phone to that hotspot. Stay connected even if the phone warns that there is no internet. Open <b>http://192.168.4.1</b> and enter your home 2.4 GHz Wi-Fi details.</li>
+<li>Return your phone to its usual network. If a pairing code appears, sign in at <a href="https://xiaozhi.me/" target="_blank" rel="noopener">xiaozhi.me</a>, add a device and enter the code. Choose an English voice and agent there.</li>
+<li>Say <b>“Hi ESP”</b>, wait for the listening bars, then ask a question. Try the Talk button if wake detection is unreliable.</li>
+</ol>
+<p>The wake word is detected on the board. XiaoZhi processes conversations online. A tap hides the setup screen without stopping its hotspot. Use pet-only boot to keep Wi-Fi off.</p></article>
+<article id="play" hidden><h2>Get to know PiP</h2>
+<p><b>v1.2 beta features</b></p><p>Hold a finger on the primary pad for about half a second and release it to get hearts. Enable the second pad to detect a swipe in either direction. Double-press Volume + to cycle through the face, clock and weather screens.</p>
+<p>After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The last command restarts the device offline until the next normal reset.</p>
+<p>For offline audio, place a 24 kHz, 16-bit PCM file named LUMI.WAV at the root of a FAT32 card. Enable SD, restart in pet-only mode, then double-press Volume − to play or stop.</p>
+<h3>Pet controls</h3><table><tbody><tr><td>Tap the pad</td><td>Cycle through a grin, hearts, a wink and surprise. Gestures also wake the sleeping face.</td></tr>
+<tr><td>Two quick taps</td><td>Same as Talk. Start a conversation, interrupt a reply or stop listening. In pet-only mode, get a heart reaction.</td></tr>
+<tr><td>Three quick taps</td><td>Start or cancel the local five-minute timer. A restart clears the timer. The countdown continues during a nap.</td></tr>
+<tr><td>Hold the pad</td><td>Hold for a little over one second while idle to toggle a nap.</td></tr>
+<tr><td>Shake briefly</td><td>Two quick changes of motion make PiP dizzy. Support the board and all wires.</td></tr>
+<tr><td>Volume + or −</td><td>Press once to adjust volume. Hold Volume + in pet-only mode for a three-second record and playback test.</td></tr>
+<tr><td>Hold Volume −</td><td>Hold for 1.5 seconds to cycle through Mood, Status and Off. PiP remembers the setting after reset.</td></tr>
+<tr><td>Wait</td><td>Eyes close and dim after 90 seconds of inactivity. The screen goes dark after another three minutes. The wake word remains available when paired and online.</td></tr>
+<tr><td>Hold Talk</td><td>Hold for just over two seconds while idle to reopen Wi-Fi setup. Use a normal reset to exit pet-only mode.</td></tr></tbody></table>
+<p>Voice mode takes priority over gestures. Moving bars mean listening, dots mean waiting and the mouth tracks the level of speaker audio. A crossed-out signal in the corner indicates offline operation or a connection error.</p>
+<h3>Read the RGB light · v1.1 and later</h3>
+<p>Mood adds colors for expressions. Status shows the current activity. Off keeps the LEDs dark. A nap turns the light off in both active modes.</p>
+<table><tbody>
+<tr><td><i style="--c:#25de77"></i>Green</td><td>Ready for a conversation</td></tr>
+<tr><td><i style="--c:#ff9793"></i>Rose</td><td>Pet-only mode</td></tr>
+<tr><td><i style="--c:#ff9b19"></i>Amber</td><td>Wi-Fi setup or pairing</td></tr>
+<tr><td><i style="--c:#9271ff"></i>Violet</td><td>Joining Wi-Fi, connecting or thinking</td></tr>
+<tr><td><i style="--c:#358bff"></i>Blue</td><td>Listening or recording a mic test</td></tr>
+<tr><td><i style="--c:#02dfed"></i>Cyan</td><td>Speaking or playing back the mic test. Brightness follows the audio.</td></tr>
+<tr><td><i style="--c:#ffcf00"></i>Gold</td><td>Timer running. Faster pulses for five seconds when time is up.</td></tr>
+<tr><td><i style="--c:#fb4343"></i>Red</td><td>Connection lost or device error</td></tr>
+</tbody></table>
+<p>In Mood mode, hearts turn the light pink. A smile or wink turns it yellow. A shake or surprise turns it orange. The preview shows the light beside an activity label for clarity. Your OLED stays monochrome.</p>
+<details><summary>Optional case light on GPIO13</summary>
+<p>With USB unplugged, connect one WS2812B breakout to 5V and GND. Connect GPIO13 to a 5 V 74AHCT125 buffer input, tie its matching active-low enable to GND, then connect the output through 330 Ω to the LED’s DIN. Power a strip from a separate, adequately rated 5 V supply. Share GND and keep its 5 V rail isolated from USB power and GPIO.</p>
+<p>Leave GPIO13 free of any other device. Boot into pet-only mode and press Volume − three times quickly to toggle the extra LED. Check for CASE LED ON or CASE LED OFF. The setting persists across resets. Set the pixel count in USB settings. The optional light mirrors the onboard one.</p></details></article>
+<article id="help" hidden><h2>First checks</h2>
+<details open><summary>Board missing or unable to connect</summary><p>Use desktop Chrome or Edge and a USB data cable. Close other serial tools. Hold the built-in BOOT button, tap RESET, then release BOOT. Connect again. BOOT is separate from the external Talk switch.</p></details>
+<details><summary>Blank or shifted screen</summary><p>Tap the touch pad. Check for an I²C SSD1306, 128 × 64 at 0x3C or 0x3D. Verify SDA and SCL. Try disconnecting the MPU6050 with power off. An SPI display or SH1106 needs a different driver.</p></details>
+<details><summary>Phone refuses the setup password</summary><p>Forget the previous setup network on your phone. Each setup session has a new password. Enter all digits including leading zeros.</p></details>
+<details><summary>No voice or resets while talking</summary><p>Check the mic L/R strap, amplifier VIN and speaker wiring. Lower the volume and check USB power. Keep the microphone away from the speaker. Chat requires working internet and XiaoZhi pairing.</p></details>
+<details><summary>Backup and manual flashing</summary><p>After connecting, Save backup downloads the complete old flash. Keep it private because it can contain credentials. To restore it with esptool on the same board, write the saved file at 0x0. The merged PiP image also goes at 0x0. Never flash it to a C3, C6 or original ESP32.</p></details>
+</article></main>
+<footer><b>PiP Studio</b> · Community build for the Waveshare ESP32-S3-Zero. Bench testing on your board is still needed.
+<details><summary>Firmware and open-source notices</summary>
+<p>Built on XiaoZhi and the KhanhDev54 S3-Zero fork. The website serves verified copies of the GitHub release files. USB operations run locally in your browser. No Wi-Fi password is needed here.</p>
+<code>SHA-256 &nbsp; <span id="checksum"></span></code><pre>__LICENSES__</pre></details></footer>
+<script type="application/octet-stream" id="firmware">__BINARY__</script>
+<script>__JS__</script></html>

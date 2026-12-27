@@ -1,0 +1,98 @@
+diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
+index a882704..a6ec5f3 100644
+--- a/main/CMakeLists.txt
++++ b/main/CMakeLists.txt
+@@ -98,0 +99,3 @@ if(CONFIG_BOARD_TYPE_BREAD_COMPACT_WIFI)
++elseif(CONFIG_BOARD_TYPE_PIP_ZERO)
++    set(BOARD_DIR "pip-zero")
++    list(APPEND BOARD_DEFINITIONS DEVICE_BRAND_NAME=\"Lumi\")
+@@ -1174,0 +1178,3 @@ set(MAIN_PRIV_REQUIRES_EXTRA "")
++if(CONFIG_BOARD_TYPE_PIP_ZERO)
++    list(APPEND MAIN_PRIV_REQUIRES_EXTRA esp_driver_usb_serial_jtag esp_driver_sdspi sdmmc)
++endif()
+@@ -1254 +1260 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+-                        PRIVATE BOARD_TYPE=\"${BOARD_TYPE}\" BOARD_NAME=\"${BOARD_NAME}\"
++                        PRIVATE ${BOARD_DEFINITIONS} BOARD_TYPE=\"${BOARD_TYPE}\" BOARD_NAME=\"${BOARD_NAME}\"
+diff --git a/main/Kconfig.projbuild b/main/Kconfig.projbuild
+index eb5df4d..62fe25f 100644
+--- a/main/Kconfig.projbuild
++++ b/main/Kconfig.projbuild
+@@ -447,0 +448,3 @@ choice BOARD_TYPE
++    config BOARD_TYPE_PIP_ZERO
++        bool "Pip / Waveshare ESP32-S3-Zero, SSD1306, INMP441, MAX98357A"
++        depends on IDF_TARGET_ESP32S3
+@@ -806 +809 @@ choice DISPLAY_OLED_TYPE
+-    depends on BOARD_TYPE_BREAD_COMPACT_WIFI || BOARD_TYPE_ESP32S3_ZERO_OLED || BOARD_TYPE_BREAD_COMPACT_ML307 || BOARD_TYPE_BREAD_COMPACT_NT26 || BOARD_TYPE_BREAD_COMPACT_ESP32 || BOARD_TYPE_HU_087 || (BOARD_TYPE_WK_ESP32S3_DEV && WK_ESP32S3_DEV_DISPLAY_OLED)
++    depends on BOARD_TYPE_BREAD_COMPACT_WIFI || BOARD_TYPE_ESP32S3_ZERO_OLED || BOARD_TYPE_PIP_ZERO || BOARD_TYPE_BREAD_COMPACT_ML307 || BOARD_TYPE_BREAD_COMPACT_NT26 || BOARD_TYPE_BREAD_COMPACT_ESP32 || BOARD_TYPE_HU_087 || (BOARD_TYPE_WK_ESP32S3_DEV && WK_ESP32S3_DEV_DISPLAY_OLED)
+diff --git a/main/application.cc b/main/application.cc
+index c28ae71..ff26483 100644
+--- a/main/application.cc
++++ b/main/application.cc
+@@ -836,0 +837,2 @@ void Application::ShowActivationCode(const std::string& code, const std::string&
++    Board::GetInstance().GetDisplay()->SetActivationCode(code);
++
+diff --git a/main/boards/common/wifi_board.cc b/main/boards/common/wifi_board.cc
+index abfdba9..b3601c7 100644
+--- a/main/boards/common/wifi_board.cc
++++ b/main/boards/common/wifi_board.cc
+@@ -57 +57,5 @@ void WifiBoard::StartNetwork() {
+-    config.ssid_prefix = "KenDev";  // AP "KenDev-xxxx", router hostname "KenDev-xxxx"
++#ifdef DEVICE_BRAND_NAME
++    config.ssid_prefix = DEVICE_BRAND_NAME;
++#else
++    config.ssid_prefix = "KenDev";
++#endif
+diff --git a/main/display/display.h b/main/display/display.h
+index c5b0c42..b9d45e2 100644
+--- a/main/display/display.h
++++ b/main/display/display.h
+@@ -50,0 +51,2 @@ public:
++    // Tiny displays may need the numeric code separately from the service message.
++    virtual void SetActivationCode(const std::string& code) { (void)code; }
+diff --git a/main/ota.cc b/main/ota.cc
+index 124d333..1a81126 100644
+--- a/main/ota.cc
++++ b/main/ota.cc
+@@ -212,0 +213,4 @@ NetworkResult<> Ota::CheckVersion() {
++            #ifdef CONFIG_BOARD_TYPE_PIP_ZERO
++            // Lumi keeps UTC for TLS and applies the user offset only when rendering.
++            (void)timezone_offset;
++#else
+@@ -216,0 +221 @@ NetworkResult<> Ota::CheckVersion() {
++#endif
+diff --git a/third_party/esp-wifi-connect/CMakeLists.txt b/third_party/esp-wifi-connect/CMakeLists.txt
+index 6ea2bd2..4264154 100644
+--- a/third_party/esp-wifi-connect/CMakeLists.txt
++++ b/third_party/esp-wifi-connect/CMakeLists.txt
+@@ -4 +4,4 @@ if(IDF_VERSION_MAJOR GREATER_EQUAL 6)
+-    # v6
++    set(PORTAL_ASSETS "assets")
++    if(CONFIG_BOARD_TYPE_PIP_ZERO)
++        set(PORTAL_ASSETS "${CMAKE_CURRENT_LIST_DIR}/../../main/boards/pip-zero/portal")
++    endif()
+@@ -17,2 +20,2 @@ if(IDF_VERSION_MAJOR GREATER_EQUAL 6)
+-            "assets/wifi_configuration.html"
+-            "assets/wifi_configuration_done.html"
++            "${PORTAL_ASSETS}/wifi_configuration.html"
++            "${PORTAL_ASSETS}/wifi_configuration_done.html"
+@@ -20,0 +24,3 @@ if(IDF_VERSION_MAJOR GREATER_EQUAL 6)
++    if(CONFIG_BOARD_TYPE_PIP_ZERO)
++        target_compile_definitions(${COMPONENT_LIB} PRIVATE WIFI_PORTAL_PAIRING_PIN)
++    endif()
+diff --git a/third_party/esp-wifi-connect/wifi_configuration_ap.cc b/third_party/esp-wifi-connect/wifi_configuration_ap.cc
+index 7325ba6..5739c12 100644
+--- a/third_party/esp-wifi-connect/wifi_configuration_ap.cc
++++ b/third_party/esp-wifi-connect/wifi_configuration_ap.cc
+@@ -10,0 +11 @@
++#include <esp_random.h>
+@@ -165,0 +167,8 @@ void WifiConfigurationAp::StartAccessPoint()
++#ifdef WIFI_PORTAL_PAIRING_PIN
++    // A fresh onboarding password for each setup session. Only the local
++    // display reads it back through esp_wifi_get_config. Never log it.
++    wifi_config.ap.authmode = WIFI_AUTH_WPA2_PSK;
++    for (int i = 0; i < 12; ++i) {
++        wifi_config.ap.password[i] = '0' + esp_random() % 10;
++    }
++#else
+@@ -166,0 +176 @@ void WifiConfigurationAp::StartAccessPoint()
++#endif

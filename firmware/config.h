@@ -1,0 +1,36 @@
+#pragma once
+#include <driver/gpio.h>
+#include <nvs.h>
+#include "options.h"
+namespace pip {
+template <class T>
+inline bool LoadRecord(const char* key, T& record) {
+    nvs_handle_t h;
+    if (nvs_open("pip", NVS_READONLY, &h) != ESP_OK)
+        return false;
+    size_t len = sizeof(T);
+    bool ok = nvs_get_blob(h, key, &record, &len) == ESP_OK && len == sizeof(T);
+    nvs_close(h);
+    return ok;
+}
+template <class T>
+inline bool SaveRecord(const char* key, const T& record) {
+    nvs_handle_t h;
+    if (nvs_open("pip", NVS_READWRITE, &h) != ESP_OK)
+        return false;
+    bool ok = nvs_set_blob(h, key, &record, sizeof(T)) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+inline const Options& Config() {
+    static const Options active = [] {
+        Options v;
+        if (!LoadRecord("layout1", v) || !v.Valid())
+            return Options{};
+        return v;
+    }();
+    return active;
+}
+inline gpio_num_t Pin(int label) { return static_cast<gpio_num_t>(Config()[label - 1]); }
+constexpr gpio_num_t STATUS_RGB = GPIO_NUM_21;
+}  // namespace pip
