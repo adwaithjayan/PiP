@@ -1,4 +1,17 @@
 [
-  {"tag":"v1.1","sha256":"2700c6bb35e1a1d5d477c7fff7fffcf58ceabb8306c70fa1eb2a113251c2fd77","commit":"0d581b9f5c4a097cd85bd51be1a5396596e950af"},
-  {"tag":"v1.0","sha256":"bba4898afce5f60ebae0521207182b1ba51431aa1d9c6d967e4bdb55a1e6bffb","commit":"0d581b9f5c4a097cd85bd51be1a5396596e950af"}
+  {
+    "tag": "v1.1",
+    "sha256": "2700c6bb35e1a1d5d477c7fff7fffcf58ceabb8306c70fa1eb2a113251c2fd77",
+    "commit": "0d581b9f5c4a097cd85bd51be1a5396596e950af"
+  },
+  {
+    "tag": "v1.0",
+    "sha256": "bba4898afce5f60ebae0521207182b1ba51431aa1d9c6d967e4bdb55a1e6bffb",
+    "commit": "0d581b9f5c4a097cd85bd51be1a5396596e950af"
+  },
+  {
+    "tag": "v1.2.0-beta.1",
+    "sha256": "2fc3603eb0cc03a5ac0c6a60e124d401dc7e1ba05c35150615bf46c9623cc24f",
+    "commit": "5695984f66efd1e37dc3ba136dd61c6bc72b9a40"
+  }
 ]
