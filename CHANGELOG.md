@@ -1,5 +1,13 @@
 # PiP releases
 
+## v1.3.0-beta.1
+
+- Browse up to 96 microSD tracks from PiP Studio. Play MP3 and 16-bit PCM WAV files in pet-only mode with pause, skip, repeat and shuffle.
+- Use touch and physical buttons for transport controls. The OLED shows the track name or pause state.
+- Choose a built-in voice and volume for eight offline reactions. Override individual sounds with short WAV files in `/PIP/SOUNDS/`.
+- Keep v1.2 Beta 2 hardware settings and store audio preferences separately. Studio detects the two earlier beta protocols.
+- Host and browser tests cover file handling, library limits, playback controls and settings. Physical S3 verification is pending.
+
 ## v1.2.0-beta.2
 
 - PiP Studio now has separate firmware, hardware, diagnostic and customization pages.

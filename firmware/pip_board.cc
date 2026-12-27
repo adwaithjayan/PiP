@@ -173,7 +173,7 @@ public:
     // Called after XiaoZhi sets up the buttons, audio service, event loop and display.
     void StartNetwork() override {
         PersonalVoice().Init();
-        usb_.Start(local_only_);
+        usb_.Start(local_only_, card_);
         if (xTaskCreate([](void* p) { static_cast<PipBoard*>(p)->Run(); }, "pip", 9216, this, 2,
                         nullptr) != pdPASS) {
             ESP_LOGE("PiP", "Cannot start the pet task");
@@ -292,6 +292,10 @@ private:
             }
             display_.ShowNotification("PET BOOT FAILED");
         }
+        if (card_.Playing() && (event & CyclePage)) {
+            card_.Jump(1);
+            event &= ~CyclePage;
+        }
         if (event & CyclePage)
             page_ = static_cast<Page>((int(page_) + 1) % 3);
         if (event & Home)
@@ -311,11 +315,13 @@ private:
                          : (event & CheckCard) ? Card::Action::Check
                                                : Card::Action::Play);
         auto status = card_.state.load();
-        if (status != card_last_) {
+        if (status == Card::State::Playing && card_last_ != status)
+            page_ = Page::Pet;
+        if (status != card_last_ && card_last_ != Card::State::Effect) {
             if (status == Card::State::Error)
                 display_.ShowNotification("CHECK SD CARD");
             if (status == Card::State::BadFile)
-                display_.ShowNotification("CHECK START.WAV");
+                display_.ShowNotification("CHECK AUDIO FILE");
             if (status == Card::State::Ready)
                 display_.ShowNotification("SD READY");
             if (status == Card::State::Prepared)
@@ -324,8 +330,10 @@ private:
                 display_.ShowNotification("CHECK SD FOLDERS");
             if (status == Card::State::Stopped)
                 display_.ShowNotification("MUSIC STOPPED");
-            card_last_ = status;
+            if (status == Card::State::Empty)
+                display_.ShowNotification("NO MUSIC");
         }
+        card_last_ = status;
         readings.card = int(status);
         readings.total = card_.total.load();
         readings.space = card_.freeSpace.load();
@@ -353,6 +361,13 @@ private:
             event &= ~(Hold | Tap | PadTalk | Timer);
         if (event & PadTalk)
             event |= Talk;
+        if (card_.Playing()) {
+            if (event & Tap)
+                card_.Pause();
+            if (event & Talk)
+                card_.Jump(-1);
+            event &= ~(Tap | Talk);
+        }
         if (direction)
             event |= Cuddle;
         if (event & (Cuddle | Tap | Shake))
@@ -420,12 +435,12 @@ private:
                 break;
         }
         // Keep gesture sounds out of any active voice stream.
-        if (Active().effects && !card_.Busy() && mic_.Current(now) == Phase::Pet &&
+        if (!local_only_ && Active().effects && !card_.Busy() && mic_.Current(now) == Phase::Pet &&
             (event & (Tap | Shake | Cuddle)) &&
-            (s == kDeviceStateIdle || local_only_ || s == kDeviceStateWifiConfiguring)) {
-            app.Schedule([this, event] {
+            (s == kDeviceStateIdle || s == kDeviceStateWifiConfiguring)) {
+            app.Schedule([event] {
                 auto& a = Application::GetInstance();
-                if (local_only_ || a.GetDeviceState() == kDeviceStateIdle ||
+                if (a.GetDeviceState() == kDeviceStateIdle ||
                     a.GetDeviceState() == kDeviceStateWifiConfiguring)
                     a.PlaySound((event & Shake) ? Lang::Sounds::OGG_VIBRATION
                                                 : Lang::Sounds::OGG_POPUP);
@@ -509,9 +524,11 @@ private:
             const char* label = nullptr;
             char remaining[16]{};
             int seconds = timer_.Seconds(now);
-            if (card_.Playing())
-                label = "SD PLAYBACK";
-            else if (mic_.Current(now) == Phase::Listening)
+            char title[22]{};
+            if (card_.Playing()) {
+                card_.Title(title, sizeof(title));
+                label = card_.paused ? "PAUSED" : *title ? title : "SD PLAYBACK";
+            } else if (mic_.Current(now) == Phase::Listening)
                 label = "MIC TEST - SPEAK";
             else if (mic_.Current(now) == Phase::Speaking)
                 label = "PLAYBACK";
@@ -571,6 +588,29 @@ private:
                 event |= ClockPage;
             auto pose = brain_.Step(now, event, phase, !online || msg.error, msg.mood,
                                     g_kendev_audio_peak.exchange(0), Active().nap);
+            int sound = usb_.cue.exchange(-1);
+            if (local_only_ && Active().effects && !card_.Busy() && phase == Phase::Pet &&
+                !(event & TestSpeaker) &&
+                Application::GetInstance().GetAudioService().IsPlaybackIdle()) {
+                if (sound < 0 && (event & (Tap | Cuddle | Shake | Hold))) {
+                    Cue cue = Cue::Smile;
+                    if (lights_.alarm_until == now + 5000)
+                        cue = Cue::Timer;
+                    else if (event & Hold)
+                        cue = pose.dim ? Cue::Sleep : Cue::Wake;
+                    else if (pose.mood == Mood::Dizzy)
+                        cue = Cue::Dizzy;
+                    else if (pose.mood == Mood::Love)
+                        cue = Cue::Love;
+                    else if (pose.mood == Mood::Wink)
+                        cue = Cue::Wink;
+                    else if (pose.mood == Mood::Surprise)
+                        cue = Cue::Surprise;
+                    sound = int(cue);
+                }
+                if (sound >= 0)
+                    card_.Toggle(Card::Action::Effect, Cue(sound));
+            }
             readings.audioBusy = card_.Busy() || mic_.Current(now) != Phase::Pet ||
                                  !Application::GetInstance().GetAudioService().IsPlaybackIdle();
             readings.online = online;

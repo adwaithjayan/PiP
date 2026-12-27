@@ -26,7 +26,7 @@ const intros={
  assistant:'Give your assistant a name and teach a personal wake phrase.',
  lighting:'Configure the onboard light and an optional external strip.',
  clockPage:'Choose the first screen and set your local time.',
- storage:'Check a FAT32 card, prepare its folders and play a WAV file.',
+ storage:'Prepare a FAT32 card and control offline playback.',
  start:'Wire the S3-Zero, pair with XiaoZhi or start offline.',
  help:'Recover a connection and check common wiring problems.'
 };
@@ -47,10 +47,10 @@ function tab(id) {
   $('intro').textContent=intros[id];
   $('guide').hidden=id==='start';
   $('form').hidden=!$('form').contains($(id));
-  $('requirement').textContent='Connect a running PiP via USB to read settings. Use Beta 2 for calibration and diagnostics.';
+  $('requirement').textContent='Connect a running PiP via USB to read settings. Use v1.3 Beta 1 for the music library and pet sounds.';
   $('deviceNote').hidden=['installPage','start','help'].includes(id)||!!device;
   if(device && !device.schema && id==='diagnostics') {
-    $('requirement').textContent='Install Beta 2 to use live readings and hardware checks.';
+    $('requirement').textContent='Install v1.2 Beta 2 or later to use live readings and hardware checks.';
     $('deviceNote').hidden=false;
   }
   menu(false);

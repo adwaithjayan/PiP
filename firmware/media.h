@@ -1,6 +1,7 @@
 #pragma once
 #include <driver/sdspi_host.h>
 #include <driver/spi_master.h>
+#include <esp_random.h>
 #include <esp_vfs_fat.h>
 #include <cJSON.h>
 #include <sdmmc_cmd.h>
@@ -9,42 +10,226 @@
 #include <cerrno>
 #include <cmath>
 #include <ctime>
+#include <memory>
+#include <mutex>
 #include "application.h"
 #include "config.h"
-#include "wave.h"
+#include "library.h"
+#include "playback.h"
 
 namespace pip {
 class Card {
 public:
-    enum class State { Stopped, Playing, Error, BadFile, Checking, Ready, Prepared, FolderError };
-    enum class Action { Play, Check, Prepare };
-    std::atomic<int> total{-1}, freeSpace{-1};
-    bool Busy() const { return Playing() || state.load() == State::Checking; }
+    enum class State {
+        Stopped,
+        Playing,
+        Error,
+        BadFile,
+        Checking,
+        Ready,
+        Prepared,
+        FolderError,
+        Empty,
+        Effect
+    };
+    enum class Action { Play, Check, Prepare, Effect };
+    std::atomic<int> total{-1}, freeSpace{-1}, requested{0};
+    std::atomic<bool> paused{false};
     std::atomic<State> state{State::Stopped};
-    std::atomic<bool> stop{false};
     bool Playing() const { return state.load() == State::Playing; }
-    void Toggle(Action action = Action::Play) {
+    bool Busy() const {
+        auto s = state.load();
+        return s == State::Playing || s == State::Checking || s == State::Effect;
+    }
+    void Init() {
+        SoundSettings cfg;
+        if (LoadRecord("sound1", cfg) && cfg.Valid())
+            prefs_ = cfg;
+    }
+    bool Save(const SoundSettings& cfg) {
+        if (!cfg.Valid() || !SaveRecord("sound1", cfg))
+            return false;
+        std::lock_guard<std::mutex> guard(lock_);
+        prefs_ = cfg;
+        return true;
+    }
+    bool Select(int i, int revision) {
+        std::lock_guard<std::mutex> guard(lock_);
+        if (!library_ || revision_ != revision || i < 0 || i >= library_->count)
+            return false;
+        if (Playing())
+            Jump(SelectBase + i);
+        else
+            requested = i;
+        return true;
+    }
+    void Jump(int delta) {
+        if (Playing()) {
+            jump_ = delta;
+            paused = false;
+        }
+    }
+    void Pause() {
+        if (Playing())
+            paused = !paused;
+    }
+    void Title(char* dest, size_t size) {
+        std::lock_guard<std::mutex> guard(lock_);
+        auto name = Name(at_);
+        auto file = strrchr(name, '/');
+        Library::Printable(file ? file + 1 : name, dest, size);
+    }
+    void Report(cJSON* root, int start) {
+        auto player = cJSON_AddObjectToObject(root, "player");
+        std::lock_guard<std::mutex> guard(lock_);
+        int n = library_ ? library_->count : 0;
+        int current = Playing() ? at_.load() : -1;
+        char name[Library::MaxName + 1];
+        Library::Printable(Name(current), name, sizeof(name));
+        cJSON_AddNumberToObject(player, "order", prefs_.order);
+        cJSON_AddNumberToObject(player, "style", prefs_.style);
+        cJSON_AddNumberToObject(player, "gain", prefs_.gain);
+        cJSON_AddNumberToObject(player, "custom", prefs_.custom);
+        cJSON_AddNumberToObject(player, "index", current);
+        cJSON_AddBoolToObject(player, "paused", Playing() && paused);
+        cJSON_AddStringToObject(player, "title", name);
+        cJSON_AddNumberToObject(player, "count", n);
+        cJSON_AddBoolToObject(player, "truncated", library_ && library_->truncated);
+        cJSON_AddNumberToObject(player, "revision", revision_);
+        cJSON_AddBoolToObject(player, "effects", Active().effects);
+        if (start >= 0) {
+            cJSON_AddNumberToObject(player, "start", start);
+            auto titles = cJSON_AddArrayToObject(player, "tracks");
+            for (int i = start; i < n && i < start + Library::Page; i++) {
+                Library::Printable(Name(i), name, sizeof(name));
+                cJSON_AddItemToArray(titles, cJSON_CreateString(name));
+            }
+        }
+    }
+    void Toggle(Action action = Action::Play, Cue cue = Cue::Smile) {
+        // Only called by the board event loop. One task owns SPI and offline output.
         if (Busy()) {
-            if (Playing() && action == Action::Play)
-                stop = true;
+            if (action == Action::Play && Playing())
+                Jump(-2);
             return;
         }
-        stop = false;
-        total = freeSpace = -1;
+        previous_ = state;
         request_ = action;
-        state = action == Action::Play ? State::Playing : State::Checking;
+        cue_ = cue;
+        jump_ = 0;
+        paused = false;
+        at_ = -1;
+        if (action == Action::Check || action == Action::Prepare)
+            total = freeSpace = -1;
+        state = action == Action::Play     ? State::Playing
+                : action == Action::Effect ? State::Effect
+                                           : State::Checking;
         if (xTaskCreate(
                 [](void* ptr) {
-                    auto* card = static_cast<Card*>(ptr);
-                    card->state = card->Stream();
+                    auto card = static_cast<Card*>(ptr);
+                    State done = card->Work();
+                    card->at_ = -1;
+                    card->paused = false;
+                    card->state = done;
                     vTaskDelete(nullptr);
                 },
-                "pip-sd", 6144, this, 3, nullptr) != pdPASS)
-            state = State::Error;
+                "pip-audio", 12288, this, 3, nullptr) != pdPASS)
+            state = action == Action::Effect ? previous_ : State::Error;
     }
 
 private:
+    static constexpr int SelectBase = 100;
+    std::mutex lock_;
+    SoundSettings prefs_{};
+    std::unique_ptr<Library> library_;
+    int revision_ = 0;
+    std::atomic<int> at_{-1}, jump_{0};
     Action request_ = Action::Play;
+    Cue cue_ = Cue::Smile;
+    State previous_ = State::Stopped;
+    const char* Name(int i) const {
+        return library_ && i >= 0 && i < library_->count ? library_->tracks[i].data() : "";
+    }
+    SoundSettings Settings() {
+        std::lock_guard<std::mutex> guard(lock_);
+        return prefs_;
+    }
+    void Index(bool mounted) {
+        std::unique_ptr<Library> fresh(mounted ? new (std::nothrow) Library : nullptr);
+        if (fresh)
+            fresh->Scan();
+        std::lock_guard<std::mutex> guard(lock_);
+        library_.swap(fresh);
+        ++revision_;
+    }
+    bool Track(int i) {
+        char path[160];
+        if (!library_->Path(i, path, sizeof(path)))
+            return false;
+        FILE* f = fopen(path, "rb");
+        if (!f)
+            return false;
+        Playback player(paused, jump_);
+        bool ok = Library::Mp3(path) ? player.Mp3(f) : player.Wav(f);
+        fclose(f);
+        return ok;
+    }
+    State Music() {
+        if (!library_ || !library_->count)
+            Index(true);
+        int i = requested.exchange(0);
+        if (!library_)
+            return State::Error;
+        int count = library_->count;
+        if (!count)
+            return State::Empty;
+        int failed = 0;
+        while (i >= 0 && i < count) {
+            at_ = i;
+            bool ok = jump_ == 0 && Track(i);
+            int cmd = jump_.exchange(0);
+            if (cmd == -2)
+                return State::Stopped;
+            if (!ok && !cmd) {
+                if (++failed >= count)
+                    return State::BadFile;
+                i = (i + 1) % count;
+                if (!i && Settings().order == int(Order::All))
+                    return State::BadFile;
+                continue;
+            }
+            failed = 0;
+            i = cmd >= SelectBase ? cmd - SelectBase
+                                  : Advance(i, count, Order(Settings().order), cmd, esp_random());
+        }
+        return State::Stopped;
+    }
+    State Custom() {
+        char path[64];
+        std::snprintf(path, sizeof(path), "/music/PIP/SOUNDS/%s.WAV", CueNames[int(cue_)]);
+        FILE* f = fopen(path, "rb");
+        if (!f)
+            return State::BadFile;
+        Playback player(paused, jump_);
+        bool ok = player.Wav(f, Settings().gain, true);
+        fclose(f);
+        return ok ? State::Effect : State::BadFile;
+    }
+    State Work() {
+        if (request_ == Action::Effect) {
+            auto cfg = Settings();
+            if (cfg.gain && (!cfg.custom || !Config()[Options::Sd] || Stream() != State::Effect))
+                Playback(paused, jump_).Effect(cue_, cfg);
+            return previous_;
+        }
+        State result = Stream();
+        if (result == State::Error) {
+            total = freeSpace = -1;
+            requested = 0;
+            Index(false);
+        }
+        return result;
+    }
     // Create short FAT names on explicit request only. Never format, truncate or overwrite.
     static bool Prepare() {
         for (auto path :
@@ -76,49 +261,26 @@ private:
         slot.host_id = id;
         esp_vfs_fat_sdmmc_mount_config_t cfg{};
         cfg.format_if_mount_failed = false;
-        cfg.max_files = 1;
+        cfg.max_files = 4;
         sdmmc_card_t* sd = nullptr;
         State out = State::Error;
         if (esp_vfs_fat_sdspi_mount("/music", &host, &slot, &cfg, &sd) == ESP_OK) {
-            uint64_t bytes = 0, available = 0;
-            if (esp_vfs_fat_info("/music", &bytes, &available) == ESP_OK) {
-                total = bytes >> 20;
-                freeSpace = available >> 20;
-            }
-            if (request_ == Action::Prepare)
-                out = Prepare() ? State::Prepared : State::FolderError;
-            else if (request_ == Action::Check)
-                out = State::Ready;
+            if (request_ == Action::Effect)
+                out = Custom();
+            else if (request_ == Action::Play)
+                out = Music();
             else {
-                FILE* f = fopen("/music/PIP/MUSIC/START.WAV", "rb");
-                if (!f)
-                    f = fopen("/music/LUMI.WAV", "rb");  // Original Beta 1 card
-                out = State::BadFile;
-                Wave wav;
-                if (f && wav.Open(f)) {
-                    out = State::Stopped;
-                    auto codec = Board::GetInstance().GetAudioCodec();
-                    auto& service = Application::GetInstance().GetAudioService();
-                    std::vector<int16_t> samples(960);
-                    while (wav.remaining && !stop) {
-                        size_t size = std::min<uint32_t>(wav.remaining, 960 * wav.channels);
-                        samples.resize(size / 2);
-                        if (fread(samples.data(), 1, size, f) != size) {
-                            out = State::BadFile;
-                            break;
-                        }
-                        wav.remaining -= size;
-                        if (wav.channels == 2) {
-                            for (size_t i = 0; i < size / 4; i++)
-                                samples[i] = (int(samples[i * 2]) + samples[i * 2 + 1]) / 2;
-                            samples.resize(size / 4);
-                        }
-                        service.KeepOutputAlive();
-                        codec->OutputData(samples);
-                    }
+                out = request_ == Action::Prepare
+                          ? (Prepare() ? State::Prepared : State::FolderError)
+                          : State::Ready;
+                Index(true);
+                if (!library_)
+                    out = State::Error;
+                uint64_t bytes = 0, available = 0;
+                if (esp_vfs_fat_info("/music", &bytes, &available) == ESP_OK) {
+                    total = bytes >> 20;
+                    freeSpace = available >> 20;
                 }
-                if (f)
-                    fclose(f);
             }
             esp_vfs_fat_sdcard_unmount("/music", sd);
         }

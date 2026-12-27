@@ -7,6 +7,7 @@
 #include <sys/time.h>
 #include <atomic>
 #include "config.h"
+#include "media.h"
 #include "settings.h"
 #include "voice.h"
 
@@ -43,7 +44,10 @@ class Usb {
 public:
     std::atomic<unsigned> actions{0};
     std::atomic<bool> local{false}, ready{false};
-    void Start(bool offline) {
+    std::atomic<int> cue{-1};
+    void Start(bool offline, Card& card) {
+        card_ = &card;
+        card_->Init();
         local = offline;
         if (!usb_serial_jtag_is_driver_installed()) {
             usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
@@ -53,11 +57,13 @@ public:
                 return;
         }
         usb_serial_jtag_vfs_use_driver();
-        xTaskCreate([](void* p) { static_cast<Usb*>(p)->Loop(); }, "pip-usb", 8192, this, 2,
+        xTaskCreate([](void* p) { static_cast<Usb*>(p)->Loop(); }, "pip-usb", 10240, this, 2,
                     nullptr);
     }
 
 private:
+    Card* card_ = nullptr;
+    int start_ = -1;
     bool changed_ = false;
     Profile saved_{};
     void Reply(const char* result, int id) {
@@ -66,7 +72,7 @@ private:
             return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "1.2.0-beta.2");
+        cJSON_AddStringToObject(root, "version", "1.3.0-beta.1");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
@@ -105,7 +111,9 @@ private:
         wifi_ap_record_t ap{};
         if (readings.online && esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
             cJSON_AddNumberToObject(live, "rssi", ap.rssi);
-        char line[1400] = "\n@PIP ";
+        card_->Report(root, start_);
+        start_ = -1;
+        char line[2016] = "\n@PIP ";
         if (cJSON_PrintPreallocated(root, line + 6, sizeof(line) - 8, false)) {
             size_t size = strlen(line);
             line[size++] = '\n';
@@ -162,6 +170,53 @@ private:
             return "ok";
         if (cmd == "save")
             return Save(root);
+        auto number = [&](const char* key) {
+            auto field = cJSON_GetObjectItemCaseSensitive(root, key);
+            return Integer(field) ? field->valueint : -1;
+        };
+        if (cmd == "sound") {
+            SoundSettings cfg{number("order"), number("style"), number("gain"), number("custom")};
+            if (!cfg.Valid())
+                return "invalid sound settings";
+            return card_->Save(cfg) ? "ok" : "storage error";
+        }
+        if (cmd == "list") {
+            int first = number("start");
+            if (first < 0 || first >= Library::Limit)
+                return "invalid page";
+            start_ = first;
+            return "ok";
+        }
+        if (cmd == "cue") {
+            int index = number("index");
+            if (index < 0 || index >= int(Cue::Count))
+                return "invalid sound";
+            if (!local || !Active().effects || readings.audioBusy || card_->Busy())
+                return "enable sounds and use idle pet-only mode";
+            cue = index;
+            return "ok";
+        }
+        if (cmd == "play") {
+            if (!local || !Config()[Options::Sd])
+                return "enable SD and use pet-only mode";
+            bool playing = card_->Playing();
+            if (!playing && (readings.audioBusy || card_->Busy()))
+                return "audio or card in use";
+            if (!card_->Select(number("index"), number("revision")))
+                return "scan the card again";
+            if (!playing)
+                actions.fetch_or(Music);
+            return "ok";
+        }
+        if (cmd == "pause" || cmd == "prev" || cmd == "next" || cmd == "stop") {
+            if (!local || !card_->Playing())
+                return "start a track first";
+            if (cmd == "pause")
+                card_->Pause();
+            else
+                card_->Jump(cmd == "prev" ? -1 : cmd == "next" ? 1 : -2);
+            return "ok";
+        }
         if (cmd == "sync") {
             auto v = cJSON_GetObjectItemCaseSensitive(root, "utc");
             if (!cJSON_IsNumber(v) || v->valuedouble < 1700000000 || v->valuedouble > 4102444800.)

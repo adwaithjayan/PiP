@@ -5,7 +5,7 @@ const initial={name:'PiP',...Object.fromEntries(Object.entries(fields).map(([k,v
 const pinNames=['Talk','Mic WS','Mic SCK','Mic SD','Amp DIN','Amp BCLK','Amp LRC','I²C SDA','I²C SCL','Volume +','Volume −','Touch A','Case LED','SD SCK','SD MOSI','SD MISO','SD CS','Touch B'];
 const options=['pixels','brightness','extra','sd','second','zone','weather','lat','lon','startpage'];
 const bounds=[[1,8],[5,100],[0,1],[0,1],[0,1],[-720,840],[0,1],[-9000,9000],[-18000,18000],[0,2]];
-const cardStates=['Idle','Playing','Card error','Check WAV file','Checking','Card ready','Folders ready','Folder error'];
+const cardStates=['Idle','Playing','Card error','Check audio file','Checking','Card ready','Folders ready','Folder error','No tracks','Pet sound'];
 let device=null,port=null,reader,writer,reading,exchange,pollTimer,sequence=0,opening=false,closing=false,dirty=false,saving=false;
 let legacy=false;
 function note(msg,fail=false){
@@ -109,8 +109,113 @@ function metrics(id,values){
     box.append(label,b);$(id).append(box);
   }
 }
+// The library belongs to the card. Never send a user-supplied file path over USB.
+let revision=-1,pageStart=0,audioDirty=false;
+const keys=['order','style','gain','custom'];
+function audioValues(){
+  return Object.fromEntries(keys.map(k=>[k,k==='custom'?Number($(k).checked):Number($(k).value)]));
+}
+function audioChanged(){
+  $('gainValue').textContent=$('gain').value+'%';
+  const values=audioValues();
+  audioDirty=keys.some(k=>values[k]!==device?.player?.[k]);
+  $('applyAudio').disabled=!audioDirty;
+  $('audioResult').textContent=audioDirty?'Unsaved sound settings':'';
+}
+$('audioSettings').oninput=event=>{event.stopPropagation();audioChanged();};
+async function control(cmd,extra={}){
+  try{
+    const reply=await request(cmd,extra);
+    state(reply);
+    note('');
+    return reply;
+  }catch(e){note(e.message,true);}
+}
+$('applyAudio').onclick=async()=>{
+  const cfg=audioValues();
+  const reply=await control('sound',cfg);
+  if(!reply)return;
+  if(keys.some(k=>reply.player?.[k]!==cfg[k]))return note('Sound settings could not be verified. Reconnect to check.',true);
+  audioChanged();
+  if(!audioDirty)$('audioResult').textContent='Saved to PiP. Sound settings are active.';
+};
+for(const [index,name] of ['Happy','Love','Wink','Surprise','Dizzy','Sleep','Wake','Timer'].entries()){
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=name;
+  button.onclick=()=>control('cue',{index});
+  $('cues').append(button);
+}
+for(const btn of document.querySelectorAll('[data-player-action]')){
+  btn.onclick=()=>control(btn.dataset.playerAction);
+}
+$('playPause').onclick=()=>control(device.live.card===1?'pause':'music');
+$('backPage').onclick=()=>control('list',{start:pageStart-4});
+$('morePage').onclick=()=>control('list',{start:pageStart+4});
+function renderTracks(p){
+  pageStart=p.start;
+  $('tracks').replaceChildren();
+  for(const [offset,title] of p.tracks.entries()){
+    const index=pageStart+offset;
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.dataset.index=String(index);
+    for(const value of [index+1,title,'Play']){
+      const span=document.createElement('span');
+      span.textContent=value;
+      btn.append(span);
+    }
+    btn.onclick=()=>control('play',{index,revision:p.revision});
+    $('tracks').append(btn);
+  }
+  $('range').textContent=(pageStart+1)+' – '+(pageStart+p.tracks.length)+' of '+p.count;
+  $('backPage').disabled=pageStart===0;
+  $('morePage').disabled=pageStart+p.tracks.length>=p.count;
+  $('pager').hidden=p.count<=4;
+}
+function playerState(data,first){
+  const p=data?.player;
+  for(const el of document.querySelectorAll('[data-player]'))el.hidden=!p;
+  $('singleSong').hidden=!!p;
+  if(!p){revision=-1;audioDirty=false;$('tracks').replaceChildren();return;}
+  if(first){
+    for(const k of keys)if(k==='custom')$(k).checked=!!p[k];else $(k).value=String(p[k]);
+    audioChanged();
+  }
+  if(revision!==p.revision){
+    revision=p.revision;
+    pageStart=0;
+    $('tracks').replaceChildren();
+    $('pager').hidden=true;
+  }
+  if(Array.isArray(p.tracks))renderTracks(p);
+  const live=data.live, playing=live.card===1;
+  const allowed=data.local&&live.sd&&!data.pending&&(!live.busy||playing);
+  const hint=!data.local?'Restart in pet-only mode.':!live.sd?'Enable microSD, save and restart.':
+    live.card===4?'Scanning card…':live.card===2?'Check the card and wiring.':live.card===3?'Check the audio format.':
+    live.card===8||(!p.count&&[5,6].includes(live.card))?'No tracks found.':p.count?'Choose a track':'Check the card to load tracks.';
+  $('playState').textContent=playing?(p.paused?'PAUSED':'NOW PLAYING'):'STOPPED';
+  $('nowPlaying').textContent=playing?(p.title||'Opening track…'):hint;
+  $('trackCount').textContent=p.count+(p.count===1?' track':' tracks');
+  $('playPause').textContent=playing?(p.paused?'Resume':'Pause'):'Play';
+  $('playPause').disabled=!playing&&!allowed;
+  for(const btn of document.querySelectorAll('[data-player-action]'))btn.disabled=!playing;
+  $('limited').hidden=!p.truncated;
+  for(const btn of $('tracks').children){
+    const active=playing&&Number(btn.dataset.index)===p.index;
+    btn.setAttribute('aria-current',String(active));
+    btn.lastChild.textContent=active?(p.paused?'Paused':'Playing'):'Play';
+    btn.disabled=!allowed;
+  }
+  const hintText=!p.effects?'Enable pet sounds, save and restart.':!data.local?'Restart in pet-only mode.':
+    live.busy?'Wait for audio or card activity to finish.':p.gain===0?'Raise expression volume under MicroSD.':'';
+  $('cueHint').textContent=hintText;
+  for(const btn of $('cues').children)btn.disabled=!!hintText;
+}
 function state(data){
+  const first=!device;
   device=data;
+  playerState(data,first);
   const live=data?.live||{};
   const memory=v=>Number.isInteger(v)?Math.round(v/1024)+' KiB':null;
   const space=v=>v>=0?v+' MiB':null;
@@ -133,7 +238,7 @@ function state(data){
     const stop=cmd==='music'&&live.card===1;
     b.disabled=!data||saving||(legacy&&test)||
       (cmd==='train'&&(!data.ready||data.step||data.pending))||
-      (cmd==='pet'&&(data.local||data.pending||dirty))||
+      (cmd==='pet'&&(data.local||data.pending||dirty||audioDirty))||
       (['mic','speaker'].includes(cmd)&&(!data.local||live.busy))||
       (card&&(!data.local||!(legacy?data.config[21]:live.sd)||(!stop&&(live.busy||data.pending))));
   }
@@ -195,7 +300,7 @@ function send(cmd,extra={},old=legacy,delay=3500){
   return new Promise((resolve,reject)=>{
     if(exchange||closing||!writer)return reject(Error('Wait for the current request.'));
     const id=++sequence;
-    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running Beta 1 or Beta 2.')),delay);
+    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v1.2 beta or later.')),delay);
     exchange={id,old,resolve,reject,timer};
     const line='\n'+(old?'@LUMI ':'@PIP ')+JSON.stringify({cmd,id,...extra})+'\n';
     writer.write(new TextEncoder().encode(line)).catch(e=>{if(exchange?.id===id)finish(e);});
@@ -238,10 +343,11 @@ $('configConnect').onclick=async()=>{
     opening=false;state(data);connected();
     $('saved').textContent=data.pending?'Restart required':'Current settings';
     if(['installPage','start','help'].includes(sectionId))tab('dashboard');else tab(sectionId);
-    note(data.pending?'Saved changes apply after a power cycle.':legacy?'Beta 1 connected. Install Beta 2 for diagnostics, calibration and nicknames.':'');
+    note(data.pending?'Saved changes apply after a power cycle.':legacy?'v1.2 Beta 1 connected. Install v1.2 Beta 2 or later for diagnostics, calibration and nicknames.':'');
     pollTimer=setInterval(()=>{
       if(!device||exchange||closing||saving||polling)return;
-      polling=send('read').then(state).catch(e=>{
+      const needTracks=device.player?.count&&!$('tracks').children.length;
+      polling=(needTracks?send('list',{start:0}):send('read')).then(state).catch(e=>{
         if(!closing)shutdown(e.message,true);
       }).finally(()=>{polling=null;});
     },800);
@@ -250,7 +356,7 @@ $('configConnect').onclick=async()=>{
   }
 };
 $('configDisconnect').onclick=()=>{
-  if(!saving&&(!dirty||confirm('Discard unsaved edits and disconnect?')))shutdown('USB disconnected.');
+  if(!saving&&(!(dirty||audioDirty)||confirm('Discard unsaved edits and disconnect?')))shutdown('USB disconnected.');
 };
 $('form').onsubmit=async e=>{
   e.preventDefault();
@@ -307,5 +413,5 @@ for(const btn of document.querySelectorAll('[data-cmd]')){
     }catch(e){note(e.message,true);}
   };
 }
-window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=true;}});
+window.addEventListener('beforeunload',e=>{if(dirty||audioDirty||saving){e.preventDefault();e.returnValue=true;}});
 setupNavigation();loadLayout(defaults);state(null);connected();tab('installPage');

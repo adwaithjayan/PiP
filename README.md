@@ -4,16 +4,17 @@
 
 PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, stroke the touch pad for hearts, or shake the board to make PiP dizzy. The face, timer, microphone test and microSD playback work offline. Pair with XiaoZhi for online conversations.
 
-**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
+**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
 
 | Firmware | What you get | Merged firmware |
 | --- | --- | --- |
 | [v1.1 · stable](https://adwaithjayan.github.io/PiP/?version=v1.1) | The original pet and RGB feedback. Default on the website | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.1/Pip-S3-Zero.bin) |
+| [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | Offline MP3 and WAV library, playback controls and custom pet sounds | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.3.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | USB diagnostics, calibration, assistant nickname, SD setup and all Beta 1 features | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.2/Pip-S3-Zero.bin) |
 | [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Custom pins, personal wake phrase, clock, weather and WAV playback | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Original expressions, gestures, voice chat and timer | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.0/Pip-S3-Zero.bin) |
 
-Beta 2 has passed software tests. Physical verification on the S3-Zero is pending. Save a backup first and lower the speaker volume before testing.
+v1.3 Beta 1 has passed software tests. Physical verification on the S3-Zero is pending. Save a backup first and lower the speaker volume before testing.
 
 ## Flash over USB
 
@@ -49,26 +50,26 @@ Use a stable power supply for the amplifier. Power an external strip from an ade
 ## Using PiP
 
 - **Offline pet** — Hold the external Talk switch while resetting, then release it once the face appears. Tap for an expression, double-tap for hearts, triple-tap for a five-minute timer or hold for a nap. Hold Volume + to record and play a short microphone test. A normal reset restores network operation.
-- **Voice chat** — Reset normally. Join the displayed PiP-XXXX (Lumi-XXXX on Beta 1) hotspot with its temporary password. Open [192.168.4.1](http://192.168.4.1) and set up 2.4 GHz Wi-Fi. Pair at [xiaozhi.me](https://xiaozhi.me/) with the code on the OLED. Set the agent name and English voice there. Use **Hi ESP**, the Talk button or a double-tap. Voice conversations are processed online.
+- **Voice chat** — Reset normally. Join the displayed PiP-XXXX (Lumi-XXXX on v1.2 Beta 1) hotspot with its temporary password. Open [192.168.4.1](http://192.168.4.1) and set up 2.4 GHz Wi-Fi. Pair at [xiaozhi.me](https://xiaozhi.me/) with the code on the OLED. Set the agent name and English voice there. Use **Hi ESP**, the Talk button or a double-tap. Voice conversations are processed online.
 
 ## PiP Studio
 
 ![PiP Studio firmware page with the release selector and supported board](docs/studio.png)
 
-**Connect to flash** enters the bootloader. **Connect device** reads a running Beta 1 or Beta 2 over Web Serial. Disconnect the flasher and reset normally before using the editor. Studio does not require a Wi-Fi password. Editing is disabled until the board answers.
+**Connect to flash** enters the bootloader. **Connect device** reads a running PiP with v1.2 beta or newer over Web Serial. Disconnect the flasher and reset normally before using the editor. Studio does not require a Wi-Fi password. Editing is disabled until the board answers.
 
-| Page | Beta 2 controls |
+| Page | v1.3 controls |
 | --- | --- |
 | Overview | Read Wi-Fi signal, available memory, volume and wake status. Change the display, restart offline or export a settings file. |
 | Hardware | Swap two GPIO assignments, review the wiring map and set display address, contrast, rotation, microphone gain or volume limit. |
 | Diagnostics | Check the OLED and RGB light. Watch microphone peaks, motion and pad readings. Run an offline speaker or three-second microphone test. |
-| Pet & touch | Adjust stroke duration, swipe window, shake threshold and nap delay. Mute or enable built-in gesture sounds. |
+| Pet & touch | Adjust stroke duration, swipe window, shake threshold and nap delay. Enable or mute gestures and try each sound. |
 | Assistant | Name the assistant, teach or erase a personal phrase and adjust its matching threshold. |
 | Lighting | Control brightness and mirror the onboard light to one to eight WS2812B pixels. |
 | Clock & weather | Pick the first screen, set the UTC offset, sync time over USB and optionally set city coordinates. |
-| MicroSD | Check capacity, create PiP folders, play or stop one WAV file in pet-only mode. |
+| MicroSD | Check capacity, create folders, browse tracks, change playback order and set expression volume and style. |
 
-After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. Beta 1 settings are read automatically on first use. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
+After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. v1.3 shares the hardware profile with v1.2 Beta 2 and can import the v1.2 Beta 1 pins. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
 
 ### Assistant and gestures
 
@@ -80,27 +81,44 @@ By default, touch the first pad for half a second and release for hearts. A sing
 
 ### Time and weather
 
-Double-press Volume + to cycle through the face, clock and weather. Set a UTC offset in minutes and adjust manually for daylight saving. Use USB time sync when offline. Weather requires Wi-Fi and opt-in city coordinates. PiP sends them to [Open-Meteo](https://open-meteo.com/) when you show weather, at most every 30 minutes.
+With playback stopped, double-press Volume + to cycle through the face, clock and weather. Set a UTC offset in minutes and adjust manually for daylight saving. Use USB time sync when offline. Weather requires Wi-Fi and opt-in city coordinates. PiP sends them to [Open-Meteo](https://open-meteo.com/) when you show weather, at most every 30 minutes.
 
-### MicroSD
+### Offline music
 
-Enable SD in Studio and save. Disconnect power, insert a FAT32 card, then boot into pet-only mode. Reconnect in Studio, open **MicroSD** and choose **Check card**. **Create PiP folders** asks for confirmation before creating missing directories. It never formats a card or overwrites a file.
+1. Choose **Connect device → MicroSD**, enable the card and save the hardware profile. Power down before inserting or removing a card. Use FAT32 and a card reader.
+2. Copy your MP3 or 16-bit PCM WAV files to `/PIP/MUSIC/`. You can make the folders yourself. **Create PiP folders** in Studio also creates any missing folders in pet-only mode. It never formats the card or replaces existing files.
+3. Hold the external Talk button during reset. Release it when the face appears. Reconnect in Studio and choose **MicroSD → Check card**. Select a track to start playing.
+4. Choose play through once, repeat all, repeat track or shuffle. **Save sound settings** applies immediately and keeps your current pin map.
 
-```text
-/PIP/
-  MUSIC/START.WAV
-  SOUNDS/
-  ALARMS/
-  THEMES/
-  ANIM/
-  CONFIG/
-```
+| While playing | On the device |
+| --- | --- |
+| Start or stop | Double-press Volume − |
+| Pause or resume | Tap the first touch pad |
+| Next track | Double-press Volume + |
+| Previous track | Press Talk |
+| Change volume | Press Volume + or − once |
 
-Copy a 24 kHz, 16-bit PCM WAV, mono or stereo, to `/PIP/MUSIC/START.WAV` using a card reader. Power down before removing the card. Double-press Volume − to play or stop. If START.WAV is missing, PiP tries the original `/LUMI.WAV`. The remaining folders are reserved. Playlists, music streaming and scheduled alarms are outside this release.
+The OLED shows the track name. PiP indexes up to 96 files, including one level of subfolders. Keep names simple and the path relative to MUSIC within 112 bytes. It sorts tracks alphabetically, prioritizes `START.WAV` and includes the old `/LUMI.WAV` at the end if present. Use mono or stereo audio at 8, 11.025, 12, 16, 22.05, 24, 32, 44.1 or 48 kHz. Files are downmixed to mono and converted to 24 kHz. Free-format MP3 and floating-point WAV are unsupported.
+
+### Expression sounds
+
+In pet-only mode, open **Pet & touch** to try each sound at low volume. The main sound switch takes effect after saving and restarting. In **MicroSD**, choose Gentle, Bright or Robotic and adjust the expression volume. Built-in sounds work without a card. While a song is playing or paused, PiP suppresses pet sounds and mic tests.
+
+To replace a sound, enable custom WAV files and add a 16-bit PCM clip under `/PIP/SOUNDS/`. PiP uses up to one second per clip and falls back to its built-in sound for missing files.
+
+| Event | File |
+| --- | --- |
+| Tap reactions | `HAPPY.WAV`, `LOVE.WAV`, `WINK.WAV`, `WOW.WAV` |
+| Stroke or swipe | `LOVE.WAV` |
+| Shake | `DIZZY.WAV` |
+| Hold to sleep or wake | `SLEEP.WAV`, `WAKE.WAV` |
+| Five-minute countdown ends | `TIMER.WAV` |
+
+The ALARMS, THEMES, ANIM and CONFIG folders are reserved. Scheduled alarms and personal cloud streaming are outside this beta. Online song requests still use the XiaoZhi service.
 
 ### Files and privacy
 
-JSON export includes the current settings and any city coordinates, excluding Wi-Fi credentials and wake features. Import validates the layout, requires the matching schema and waits for manual confirmation before saving. A full flash backup can include passwords and personal voice data. Keep it private.
+JSON export includes the hardware profile, nickname and any city coordinates. Sound settings, Wi-Fi credentials and trained voice features stay on the board. Import validates the layout, requires the matching schema and waits for manual confirmation before saving. A full flash backup can include passwords and personal voice data. Keep it private.
 
 ## Build and test
 

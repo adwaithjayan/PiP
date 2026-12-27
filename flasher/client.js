@@ -14,8 +14,9 @@ let localImage;
 const descriptions = {
   'v1.1':['Stable','RGB status lights','Touch, motion and XiaoZhi voice chat with built-in and external RGB support.'],
   'v1.0':['Original','Original pet','Ten expressions, a five-minute timer, motion reactions and XiaoZhi chat.'],
-  'v1.2.0-beta.1':['Beta 1','USB settings','Custom pins, a personal wake phrase, clock, weather and WAV playback.'],
-  [beta]:['Beta 2','Studio & calibration','Live diagnostics, assistant nicknames, audio and gesture calibration, and SD setup.']
+  'v1.2.0-beta.1':['1.2 Beta 1','USB settings','Custom pins, a personal wake phrase, clock, weather and WAV playback.'],
+  [beta]:['1.3 Beta 1','Sound & storage','Browse MP3 and WAV tracks, set playback order and customize offline pet sounds.'],
+  'v1.2.0-beta.2':['1.2 Beta 2','Studio & calibration','Live diagnostics, assistant nicknames, audio and gesture calibration, and SD setup.']
 };
 const pickers = [];
 const startingTag = new URLSearchParams(location.search).get('version');
@@ -64,7 +65,7 @@ function selectVersion(r) {
   $('binLink').href=r.download;
   $('binLink').textContent='Download '+r.tag+' .bin';
   $('checksum').textContent=r.sha256;
-  $('ssid').textContent=r.tag==='v1.2.0-beta.1'?'Lumi-XXXX':r.tag===beta?'PiP-XXXX':'Pip-XXXX';
+  $('ssid').textContent=r.tag==='v1.2.0-beta.1'?'Lumi-XXXX':r.tag.includes('beta')?'PiP-XXXX':'Pip-XXXX';
   $('wireInfo').textContent=r.tag.includes('beta')?'These are the default pins. Check Hardware for any saved changes.':
     'Fixed wiring for '+r.tag+'. '+(r.tag==='v1.0'?'RGB lights require v1.1 or later. ':'')+'The second pad, microSD and USB settings require v1.2 beta.';
   chooseWrite(false);

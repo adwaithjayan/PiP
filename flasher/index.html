@@ -70,7 +70,7 @@
 <div id="releaseList"></div></section>
 <details><summary>Verify the selected image</summary><p>PiP Studio checks every image against its release checksum before flashing. The website uses copies downloaded from GitHub Releases. The merged firmware starts at 0x0.</p><a id="binLink">Download .bin</a><p>SHA-256</p><code id="checksum"></code></details>
 </article>
-<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use Beta 2 for calibration and diagnostics.</span> <button class="text" data-go="installPage">View firmware</button></div>
+<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.3 Beta 1 for the music library and pet sounds.</span> <button class="text" data-go="installPage">View firmware</button></div>
 <article id="dashboard" hidden>
 <section><h2>Device status</h2><p id="deviceInfo">Awaiting a USB connection</p><div id="metrics" class="metrics"></div></section>
 <section><h2>Quick controls</h2>
@@ -104,7 +104,13 @@
 <div class="fields" data-v2><label>Minimum stroke (ms)<input type="number" id="stroke"></label><label>Swipe window (ms)<input type="number" id="swipe"></label></div></section>
 <section data-v2><h2>Pet behavior</h2><div class="fields"><label>Shake threshold (counts)<input type="number" id="shake"></label><label>Nap after (seconds)<input type="number" id="nap"></label></div>
 <label class="check"><input id="effects" type="checkbox">Play sounds for taps, shakes and affection</label>
-<p>These sounds use the onboard effects. The nap timer applies to the face screen.</p></section>
+<p>The nap timer applies to the face screen. Save and restart to change the main sound switch.</p></section>
+<section data-player hidden id="petSounds"><h2>Expression sounds</h2>
+<p>PiP uses these sounds in pet-only mode. Try each one through the speaker while the player is stopped.</p>
+<div id="cues" class="actions"></div>
+<p id="cueHint"></p>
+<details><summary>Use your own sounds</summary><p>Copy 16-bit PCM WAV files into <b>/PIP/SOUNDS/</b>. Use HAPPY.WAV, LOVE.WAV, WINK.WAV, WOW.WAV, DIZZY.WAV, SLEEP.WAV, WAKE.WAV or TIMER.WAV. PiP plays up to one second of each clip. Missing files use the built-in sound.</p></details>
+<button type="button" data-go="storage">Adjust sound settings</button></section>
 </article>
 <article id="assistant" hidden>
 <section data-v2><h2>Assistant nickname</h2><div class="fields"><label>Nickname<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label><label>Wake matching threshold<input type="number" id="wake"></label></div>
@@ -132,9 +138,26 @@
 <section><h2>Card setup</h2><label class="check"><input id="sd" type="checkbox">Enable SPI microSD in pet-only mode</label>
 <p>Save and boot into offline pet mode before using a FAT32 card. Stop playback and disconnect power before removing the card.</p>
 <div data-v2><div class="metrics" id="cardInfo"></div><div class="actions"><button data-cmd="check">Check card</button><button data-cmd="prepare">Create PiP folders</button></div>
-<p>Setup creates missing folders under /PIP for MUSIC, SOUNDS, ALARMS, THEMES, ANIM and CONFIG. Existing files stay intact. Only MUSIC is used in this release.</p></div></section>
-<section><h2>Play from the card</h2><p id="songInfo">Copy a 24 kHz, 16-bit mono or stereo PCM WAV to /PIP/MUSIC/START.WAV. PiP also accepts the original /LUMI.WAV.</p>
+<p>Setup creates missing folders under /PIP for MUSIC, SOUNDS, ALARMS, THEMES, ANIM and CONFIG. Existing files stay intact. v1.3 reads MUSIC and SOUNDS. The other folders are reserved.</p></div></section>
+<section id="singleSong"><h2>Play from the card</h2><p id="songInfo">Copy a 24 kHz, 16-bit mono or stereo PCM WAV to /PIP/MUSIC/START.WAV. PiP also accepts the original /LUMI.WAV.</p>
 <button data-cmd="music">Play / stop</button></section>
+<section data-player hidden id="player">
+<div class="row"><h2>Music library</h2><span id="trackCount"></span></div>
+<p>Put MP3 or 16-bit PCM WAV files in <b>/PIP/MUSIC/</b> or one folder below it. Choose Check card to refresh the list.</p>
+<div class="now"><small id="playState">STOPPED</small><strong id="nowPlaying" aria-live="polite"></strong>
+<div class="actions"><button type="button" data-player-action="prev">Previous</button><button type="button" class="primary" id="playPause">Play</button><button type="button" data-player-action="next">Next</button><button type="button" data-player-action="stop">Stop</button></div></div>
+<div id="tracks"></div><div class="row" id="pager" hidden><button type="button" id="backPage">Back</button><span id="range"></span><button type="button" id="morePage">More</button></div>
+<p id="limited" hidden>Some files were skipped. Use up to 96 tracks with short folder and file names.</p>
+</section>
+<section data-player hidden id="audioSettings"><h2>Sound settings</h2>
+<div class="fields">
+<label>Playback order<select id="order"><option value="0">Play through once</option><option value="1">Repeat all</option><option value="2">Repeat track</option><option value="3">Shuffle</option></select></label>
+<label>Built-in pet voice<select id="style"><option value="0">Gentle</option><option value="1">Bright</option><option value="2">Robotic</option></select></label>
+<label>Expression volume (%)<input id="gain" type="range" min="0" max="100" step="1"><output id="gainValue" for="gain"></output></label></div>
+<label class="check"><input type="checkbox" id="custom">Use matching WAV files from /PIP/SOUNDS/</label>
+<p>These four settings apply immediately when saved. Hardware and gesture changes use Save to PiP below.</p>
+<div class="actions"><button type="button" id="applyAudio">Save sound settings</button><button type="button" data-go="petPage">Try pet sounds</button></div>
+<span role="status" id="audioResult"></span></section>
 </article>
 </fieldset>
 <div id="savebar" hidden><div class="row"><strong id="saved">Settings</strong><button type="button" id="factory">Load defaults</button></div>
@@ -142,7 +165,7 @@
 <button class="primary" id="save" type="submit" disabled>Save to PiP</button></div>
 </form>
 __GUIDE__
-<footer><span>PiP Studio · Beta 2</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v1.3 Beta 1</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

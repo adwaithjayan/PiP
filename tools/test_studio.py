@@ -9,6 +9,9 @@ window.sent=[];
 let settings={name:'Lumi',contrast:127,flip:0,address:0,micGain:100,volumeLimit:100,shake:9000,stroke:350,swipe:370,nap:90,effects:1,wake:65};
 let config=Array.from({length:18},(_,i)=>i+1).concat([1,100,0,1,0,0,0,0,0,0]);
 window.legacyUsb=false;
+window.hasPlayer=true;
+window.audio={gain:60,style:0,order:0,custom:1,effects:true,revision:1,paused:false,index:-1};
+const tracks=['START.WAV','A.mp3','B.mp3','Test/Track.wav','<b>Test</b>.mp3','Z'.repeat(108)+'.wav'];
 Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
   let rx;
   return {
@@ -28,6 +31,19 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
       if(legacyUsb)Object.assign(data,{version:'1.2.0-beta.1',device:'lumi-s3-zero'});
       else Object.assign(data,{schema:2,id:d.id,version:'1.2.0-beta.2',device:'pip-s3-zero',profile:settings,
         live:{sd:true,card:5,free:500,total:900,imu:true,mic:200,oled:60,delta:117,psram:90000,heap:100000}});
+      if(hasPlayer&&!legacyUsb){
+        data.version='1.3.0-beta.1';
+        if(d.cmd==='sound')for(const k of ['gain','style','order','custom'])audio[k]=d[k];
+        if(d.cmd==='play'&&d.revision===audio.revision)audio.index=d.index;
+        if(d.cmd==='pause')audio.paused=!audio.paused;
+        if(d.cmd==='next')audio.index++;
+        if(d.cmd==='prev')audio.index--;
+        if(d.cmd==='stop')audio.index=-1;
+        if(d.cmd==='check')audio.revision++;
+        data.player={...audio,title:tracks[audio.index]||'',count:tracks.length};
+        if(audio.index>=0)Object.assign(data.live,{busy:true,card:1});
+        if(d.cmd==='list')Object.assign(data.player,{start:d.start,tracks:tracks.slice(d.start,d.start+4)});
+      }
       const line='device log\\n'+prefix+JSON.stringify(data)+'\\n';
       rx.enqueue(new TextEncoder().encode(line.slice(0,41)));
       rx.enqueue(new TextEncoder().encode(line.slice(41)));
@@ -56,6 +72,37 @@ def check(page):
     page.once("dialog", lambda dialog: dialog.accept())
     page.click('[data-cmd="prepare"]')
     assert "500 MiB" in page.inner_text("#cardInfo")
+    page.wait_for_selector("#tracks button")
+    assert page.locator("#tracks button").count() == 4
+    page.click("#morePage")
+    page.wait_for_selector('#tracks [data-index="4"]')
+    assert "<b>Test</b>.mp3" in page.inner_text("#tracks") and not page.locator("#tracks b").count()
+    page.click('#tracks [data-index="4"]')
+    page.wait_for_function('document.querySelector("#playPause").textContent==="Pause"')
+    assert page.is_disabled('[data-cmd="check"]')
+    page.click("#playPause")
+    assert page.inner_text("#playPause")=="Resume"
+    page.click("#playPause")
+    page.click('[data-player-action="next"]')
+    assert page.inner_text("#nowPlaying").endswith("ZZZZ.wav")
+    page.set_viewport_size({"width":320,"height":850})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.set_viewport_size({"width":1350,"height":900})
+    page.click('[data-player-action="prev"]')
+    page.click('[data-player-action="stop"]')
+    page.click("#backPage")
+    page.select_option("#style","2")
+    page.select_option("#order","3")
+    page.uncheck("#custom")
+    page.locator("#gain").press("End")
+    page.click("#applyAudio")
+    page.wait_for_function('document.querySelector("#audioResult").textContent.startsWith("Saved")')
+    assert page.evaluate("audio.gain===100 && audio.style===2 && audio.order===3 && audio.custom===0")
+    assert page.inner_text("#saved")=="Current settings"
+    navigate("petPage")
+    page.get_by_role("button", name="Love",exact=True).click()
+    assert page.evaluate("sent.some(x=>x.cmd==='cue'&&x.index===1)")
+    print("PASS v1.3 library, safe file labels, transport, sound settings and Love cue")
     navigate("hardware")
     page.select_option("#pin11", "18")
     assert page.input_value("#pin17") == "12"
@@ -86,7 +133,17 @@ def check(page):
     page.click("#configDisconnect")
     page.wait_for_selector("#configConnect")
     assert page.is_enabled("#connect")
-    print("PASS Beta 2 USB, diagnostics, folder request, import/export and settings readback")
+    print("PASS USB, diagnostics, folder request, import/export and settings readback")
+    page.evaluate("hasPlayer=false")
+    page.click("#configConnect")
+    page.wait_for_selector("#configDisconnect")
+    navigate("storage")
+    assert page.is_hidden("#player") and page.is_visible("#singleSong")
+    assert "START.WAV" in page.inner_text("#songInfo")
+    page.click("#configDisconnect")
+    page.wait_for_selector("#configConnect")
+    navigate("hardware")
+    print("PASS v1.2 Beta 2 controls")
     page.evaluate("legacyUsb=true")
     page.click("#configConnect")
     page.wait_for_selector("#configDisconnect")

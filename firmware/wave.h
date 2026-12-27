@@ -2,10 +2,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include "frames.h"
 
 namespace pip {
 struct Wave {
-    int channels = 0;
+    int channels = 0, rate = 0;
     uint32_t remaining = 0;
     static uint32_t U32(const unsigned char* p) {
         return p[0] | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
@@ -28,10 +29,13 @@ struct Wave {
                 return false;
             if (!memcmp(b, "fmt ", 4)) {
                 if (n < 16 || fread(b, 1, 16, f) != 16 || b[0] != 1 || b[1] || b[3] || b[2] < 1 ||
-                    b[2] > 2 || U32(b + 4) != 24000 || b[14] != 16 || b[15] || b[12] != 2 * b[2] ||
-                    b[13])
+                    b[2] > 2 || !AudioRate(U32(b + 4)) || b[14] != 16 || b[15] ||
+                    b[12] != 2 * b[2] || b[13])
                     return false;
                 channels = b[2];
+                rate = U32(b + 4);
+                if (U32(b + 8) != uint32_t(rate * channels * 2))
+                    return false;
             } else if (!memcmp(b, "data", 4) && channels) {
                 remaining = n;
                 return n && n % (2 * channels) == 0;
