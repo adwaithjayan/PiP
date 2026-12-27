@@ -1,8 +1,10 @@
-# Pip • A pocket pet for the Waveshare ESP32-S3-Zero
+# Pip 1.1 • A pocket pet for the Waveshare ESP32-S3-Zero
 
 Pip draws its face on a 0.96″ OLED, reacts to touch and motion, and can talk through XiaoZhi. The face, sounds, five-minute timer and microphone test run on your board. Voice conversations use XiaoZhi's online service. There is no conversational model on the S3.
 
-This is a first hardware build. It targets the **Waveshare ESP32-S3-Zero, 4 MB flash and 2 MB Quad PSRAM**, with a **128 × 64 SSD1306 I²C** display. Check the controller and pin labels before wiring. Other 0.96″ displays can use SPI, SH1106 or a different resolution. A C3, C6 or original ESP32 needs its own build.
+This build targets the **Waveshare ESP32-S3-Zero, 4 MB flash and 2 MB Quad PSRAM**, with a **128 × 64 SSD1306 I²C** display. Check the controller and pin labels before wiring. Other 0.96″ displays can use SPI, SH1106 or a different resolution. A C3, C6 or original ESP32 needs its own build.
+
+**Already using Pip 1.0?** The [Waveshare ESP32-S3-Zero](https://www.waveshare.com/wiki/ESP32-S3-Zero#Hardware_Description) includes a WS2812 on GPIO21. No wiring changes are needed. Go to step 2, choose **Save backup**, then look for **Update Pip**.
 
 ## 1. Start with the face
 
@@ -22,7 +24,10 @@ Start with the OLED and Talk button. The touch pad and motion sensor can be adde
 1. Unzip the kit. Open **Install-Pip.html** in desktop Chrome or Edge. The page contains the firmware and flashing tool. The guide works without a board.
 2. Use a USB-C **data** cable. Close any serial monitors. Choose **Connect board** and select the S3. This resets the board for identification. The installer checks the S3 chip and 4 MB flash. You must confirm the board and PSRAM yourself.
 3. Choose **Save backup**. Check that the download is 4,194,304 bytes. Store it privately because it may include keys and Wi-Fi credentials.
-4. **Installation overwrites your current firmware and saved settings.** Confirm the checkbox and choose **Install Pip**. Keep USB connected until verification finishes. Press RESET if needed.
+4. Check the button before confirming.
+   - **Update Pip** appears after a backup matches the supplied Pip 1.0 or 1.1 firmware. It writes the app partition and preserves the settings area.
+   - **Install Pip** writes a full image. **This replaces the current firmware and erases saved settings**, including Wi-Fi credentials. Using the full BIN file manually has the same effect.
+   - Confirm the checkbox and click the appropriate button. Keep USB connected until verification finishes. Press RESET if needed.
 5. For a completely offline test, hold the **external Talk button on GPIO1**, tap **RESET** and release Talk when the face appears. Look for **PET ONLY**. This skips Wi-Fi and cloud activation until a normal reset. To start offline immediately after flashing, hold Talk through the final reboot.
 
 The onboard BOOT button is for programming. If the serial port is missing, hold BOOT, tap RESET, release BOOT and reconnect. A new port may appear. Use a standard development board without secure boot or flash encryption.
@@ -39,9 +44,41 @@ The onboard BOOT button is for programming. If the serial port is missing, hold 
 | Shake briefly | Two quick changes of motion give Pip dizzy eyes. Secure the board and wires before trying this. |
 | Press Volume + or − | Adjust by 10 points. The initial volume is 30 out of 100. |
 | Hold Volume + for 1.5 seconds in pet-only mode | Speak when MIC TEST appears. Pip records about three seconds into memory and plays it back locally. |
+| Hold Volume − for 1.5 seconds | Cycle through LED MOOD, LED STATUS and LED OFF. A short press still lowers the volume. |
+| Press Volume − three times quickly in pet-only mode | Toggle the optional second light on GPIO13. Reserve this pin for the LED before enabling. |
 | Hold Talk for just over two seconds while online and idle | Reopen the Wi-Fi setup screen. |
 
 Use quick, distinct taps with less than about a third of a second between them. Voice activity takes priority over gesture animations and sounds. A crossed-out signal means offline or a connection error. Tap the pad or move the unit to wake the face.
+
+### Read the light
+
+The built-in LED works immediately. The physical OLED stays monochrome. The colored dot and label below it in the preview illustrate the LED.
+
+**Mood** is the default. **Status** keeps the activity colors and skips expression effects. **Off** disables both lights. Pip remembers the setting across normal resets. Hold Volume − while the face is awake and idle to read the mode on the OLED.
+
+| LED | Meaning |
+| --- | --- |
+| Green | Ready for voice chat |
+| Soft rose | Pet-only idle |
+| Pulsing amber | Wi-Fi setup or device pairing |
+| Pulsing violet | Joining Wi-Fi, connecting or thinking |
+| Blue | Listening or recording a local microphone test |
+| Cyan | Speaking or playing the test recording. Brightness follows the sound. |
+| Slowly pulsing gold | Five-minute timer. It pulses faster for five seconds at the end. |
+| Red | Connection or device error |
+| White pulse | Firmware update reported by the device |
+| Dark | Napping or lights disabled |
+
+While idle in Mood mode, touch the pad once for yellow, then again after a pause for pink hearts. A brief shake gives orange pulses. Current voice activity and setup take priority over reactions. The light can turn off during a nap while online wake detection stays available. Use pet-only boot to keep Wi-Fi off.
+
+### Optional front-panel LED
+
+For a case that hides the board, add one 5 V WS2812B RGB breakout. Leave GPIO13 free if you plan to use this feature. The extra output is disabled by default. It mirrors the onboard LED.
+
+1. Unplug USB. Connect the pixel and a 74AHCT125 logic buffer to 5V and the board’s GND. Add a 100 nF ceramic bypass capacitor close to the buffer supply pins.
+2. Connect GPIO13 to the buffer’s 1A input and connect its active-low 1OE to GND. Wire 1Y through 330 Ω to the pixel’s DIN. Keep the resistor close to DIN. Leave DOUT unconnected. Tie unused buffer inputs to defined levels and disable unused channels. Keep 5 V off the ESP pins.
+3. Hold the external Talk button during reset to enter pet-only mode. Release it when the face appears. Press the **Volume − button** three times with less than 300 ms between presses. Look for **CASE LED ON**. The touch pad’s triple tap still controls the timer.
+4. If LED OFF is selected, hold Volume − to return to Mood. The case setting persists when you reset into online mode. Repeat the three presses in pet-only mode to disable the output before reusing GPIO13.
 
 ## 4. Add audio
 
@@ -90,7 +127,7 @@ source /path/to/esp-idf/export.sh
 python scripts/build.py pip-zero --name pip-zero-096 --language en-US --wake-word hiesp
 ```
 
-The USB image is `build/merged-binary.bin`. The factory app starts at 0x10000 and the speech assets at 0x300000. For serial debugging after installation, use `idf.py -p PORT monitor`. Change wiring in `main/boards/pip-zero/config.h`, animation in `face.h`, behavior in `behavior.h`, and board integration in `pip_board.cc`. Rebuild after edits.
+The USB image is `build/merged-binary.bin`. The factory app starts at 0x10000 and the speech assets at 0x300000. For serial debugging after installation, use `idf.py -p PORT monitor`. Change wiring in `main/boards/pip-zero/config.h`, animation in `face.h`, behavior in `behavior.h`, colors and priorities in `light.h`, WS2812 output in `pixels.h`, and board integration in `pip_board.cc`. Rebuild after edits.
 
 Run the portable tests with a host C++17 compiler and the project suite with Python. The optional GIF demo uses the firmware's actual 128 × 64 drawing code with scripted events and audio levels.
 
@@ -98,9 +135,11 @@ Run the portable tests with a host C++17 compiler and the project suite with Pyt
 p=main/boards/pip-zero/tests
 g++ -std=c++17 -Wall -Wextra -Werror "$p/pet_test.cpp" -o /tmp/pip-test
 /tmp/pip-test
+g++ -std=c++17 -Wall -Wextra -Werror "$p/light_test.cpp" -o /tmp/pip-lights
+/tmp/pip-lights
 python3 -m unittest discover -s scripts/tests -v
-g++ -std=c++17 "$p/preview.cpp" -o /tmp/pip-preview
-/tmp/pip-preview | ffmpeg -loglevel error -y -f rawvideo -pix_fmt gray -s 128x64 -framerate 25/2 -i - -vf 'scale=512:256:flags=neighbor,format=rgb24,split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=none' -loop 0 tools/pip-installer/Pip.gif
+g++ -std=c++17 -O2 "$p/light_preview.cpp" -o /tmp/pip-preview
+/tmp/pip-preview | ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s 512x320 -framerate 25/2 -i - -vf 'split[a][b];[a]palettegen=reserve_transparent=0[p];[b][p]paletteuse=dither=none' -loop 0 tools/pip-installer/Pip.gif
 ```
 
 To package the local browser installer, install Node.js 20 or newer, then run the following after building the firmware.
@@ -117,4 +156,4 @@ Open `out/Install-Pip.html`. The builder embeds the merged image, its SHA-256 ch
 
 Based on [the KhanhDev54 S3-Zero fork](https://github.com/KhanhDev54/xiaozhi-s3zero-oled-vn/tree/1f3852b144e4537258d9976eb180309523482bf1) of [XiaoZhi ESP32](https://github.com/78/xiaozhi-esp32), version 2.5.3. Pip uses an original sprout face and its own board definition. It runs independently of the Mochi C3 firmware and website.
 
-This build was compiled and checked on a computer. The animations and gesture logic were tested with scripted input. The installer and setup page were tested with simulated devices. Physical USB flashing, wiring, microphone quality, motion thresholds, Wi-Fi and live XiaoZhi activation still need verification on your hardware.
+This build was compiled and checked on a computer. The light patterns, animations and gesture logic were tested with scripted input. The installer and setup page were tested with simulated devices. Physical LED colors and brightness, USB flashing, wiring, microphone quality, motion thresholds, Wi-Fi and live XiaoZhi activation still need verification on your hardware.

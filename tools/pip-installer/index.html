@@ -15,8 +15,8 @@ header small{margin-left:auto;text-align:right}h1,h2,h3{margin:0;line-height:1.1
 .hero{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;padding:44px 0}
 .demo{margin:0;position:relative;overflow:hidden;border-radius:25px;background:#c2d9c4;aspect-ratio:1.26;display:flex;align-items:center;justify-content:center;background-image:radial-gradient(#90b69e 0.85px,transparent 1px);background-size:14px 14px}
 .demo:before,.demo:after{content:"+";position:absolute;font:22px monospace;top:13px;left:20px;color:var(--mute)}.demo:after{left:auto;right:20px}
-.oled{position:relative;padding:4%;width:77%;border-radius:25px;background:#2a4a40;box-shadow:0 9px 0 #19382e,0 19px 22px #0d291b36,inset 0 2px 1px #fffffe52;margin-top:-5%}
-.oled img{background:#000;width:100%;display:block;border-radius:11px;image-rendering:pixelated;filter:sepia(.3) hue-rotate(70deg)}
+.oled{position:relative;padding:4%;width:72%;border-radius:25px;background:#2a4a40;box-shadow:0 9px 0 #19382e,0 19px 22px #0d291b36,inset 0 2px 1px #fffffe52;margin-top:-5%}
+.oled img{background:#000;width:100%;display:block;border-radius:11px;image-rendering:pixelated;}
 figcaption{position:absolute;bottom:5%;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
 .kicker{color:#397353;margin:0 0 10px;text-transform:uppercase;letter-spacing:.1em}
 p{margin:12px 0 20px;color:var(--mute)}button{font:inherit;font-weight:650;color:var(--ink);border:1px solid #9bad9f;background:transparent;cursor:pointer;padding:13px 17px;border-radius:11px}
@@ -29,10 +29,10 @@ article{padding:30px 0 20px;min-height:270px}article p{max-width:780px}table{wid
 th,td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 th{text-transform:uppercase;letter-spacing:.09em;font-size:11px;background:#e4ebdd}td:first-child{font-weight:650;width:24%}td:last-child{color:var(--mute)}code{font-size:14px;letter-spacing:0;overflow-wrap:anywhere}
 ol{padding-left:22px;margin:20px 0}li{padding:5px 12px;max-width:810px}li::marker{font-weight:bold}
-summary{cursor:pointer;font-weight:600}details{padding:12px 0}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:260px;overflow:auto;background:#eeeede;padding:14px;border-radius:10px}
+td i{display:inline-block;width:12px;height:12px;background:var(--c);border:1px solid #1234;border-radius:50%;margin-right:8px}summary{cursor:pointer;font-weight:600}details{padding:12px 0}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:260px;overflow:auto;background:#eeeede;padding:14px;border-radius:10px}
 footer{padding:16px 0 36px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 [hidden]{display:none!important}
-@media(max-width:720px){header{height:69px}.hero{display:flex;flex-direction:column;gap:24px;align-items:stretch;padding:22px 0}.demo{aspect-ratio:1.78}.oled{width:59%;border-radius:18px;margin-top:-6%;padding:3.5%}.oled img{border-radius:7px}figcaption{font-size:10px;bottom:4%}td,th{padding:10px 5px}table{font-size:13px}th{font-size:10px}nav button{font-size:13px}header small{font-size:11px}code{font-size:12px}.actions button{flex:1}article{padding-top:24px}}
+@media(max-width:720px){header{height:69px}.hero{display:flex;flex-direction:column;gap:24px;align-items:stretch;padding:22px 0}.demo{aspect-ratio:1.54}.oled{width:61%;border-radius:18px;margin-top:-6%;padding:3.5%}.oled img{border-radius:7px}figcaption{font-size:10px;bottom:4%}td,th{padding:10px 5px}table{font-size:13px}th{font-size:10px}nav button{font-size:13px}header small{font-size:11px}code{font-size:12px}.actions button{flex:1}article{padding-top:24px}}
 </style>
 </head>
 <body>
@@ -40,14 +40,14 @@ footer{padding:16px 0 36px;border-top:1px solid var(--line);font-size:14px;color
 <small>WAVESHARE ESP32-S3-ZERO<br>4 MB FLASH / 2 MB PSRAM</small></header>
 <main>
 <section class="hero">
-<figure class="demo"><div class="oled"><img src="data:image/gif;base64,__GIF__" alt="Pip blinking, responding to touch, listening, talking and napping"></div><figcaption>OLED preview · 128 × 64</figcaption></figure>
-<div><div class="mono kicker">XiaoZhi &nbsp; / &nbsp; Pip 1.0</div>
+<figure class="demo"><div class="oled"><img src="data:image/gif;base64,__GIF__" alt="Pip and a simulated LED changing with touch, listening, thinking, speech and sleep"></div><figcaption>OLED + RGB LED preview</figcaption></figure>
+<div><div class="mono kicker">XiaoZhi &nbsp; / &nbsp; Pip 1.1</div>
 <h1>Meet Pip.</h1>
-<p>An offline pet with a five-minute timer. Connect to Wi-Fi for voice conversations with XiaoZhi.</p>
+<p>Pip’s RGB light reacts to touch and pulses as Pip speaks. Play offline or connect to XiaoZhi for voice conversations.</p>
 <p>Wire the parts below with power off. Then plug in your S3-Zero using a USB-C data cable and close any serial monitor.</p>
 <div class="actions"><button id="connect" class="primary">Connect board</button><button id="backup" hidden>Save backup</button><button id="release" hidden>Disconnect</button></div>
 <section id="consent" hidden>
-<p id="warning">Installing replaces the current firmware and saved settings. Back up anything you want to keep first.</p>
+<p id="warning">Full install replaces firmware and saved settings. Choose Save backup first to check for a compatible Pip update.</p>
 <label><input id="agree" type="checkbox"> This is my 4 MB S3-Zero. Replace its firmware.</label>
 <div class="actions"><button id="install" class="primary" disabled>Install Pip</button></div>
 </section>
@@ -70,11 +70,13 @@ footer{padding:16px 0 36px;border-top:1px solid var(--line);font-size:14px;color
 <tr><td>INMP441</td><td>WS → 2<br>SCK → 3<br>SD → 4</td><td>VDD → 3V3<br>GND and L/R → GND</td></tr>
 <tr><td>MAX98357A</td><td>DIN → 5<br>BCLK → 6<br>LRC → 7</td><td>VIN → 5V, GND → GND<br>Use the breakout’s enabled default SD and GAIN settings.</td></tr>
 <tr><td>4 Ω, 3 W speaker</td><td>Amplifier OUT+ and OUT−</td><td>Keep both terminals isolated from GND and GPIO.</td></tr>
+<tr><td>RGB status light</td><td>GPIO21</td><td>The Waveshare S3-Zero has a built-in WS2812. It needs no wiring. See Controls for colors and optional case lighting.</td></tr>
 <tr><td>Push buttons</td><td>Talk → 1<br>Volume + → 10<br>Volume − → 11</td><td>Other side of each normally open switch → GND. Use the touch pad for chat if you have no Talk switch.</td></tr>
 </tbody></table>
 <p>Use a stable USB supply with adequate current for the amplifier. Keep the speaker volume low during the first test. Use 3.3 V logic on all GPIO pins.</p>
 </article>
 <article id="start" hidden><h2>Choose how to start</h2>
+<p><b>Updating from Pip 1.0?</b> Use Save backup after connecting. A matching backup changes the button to Update Pip, which keeps device settings. If the button still says Install Pip, proceeding replaces the firmware and saved settings.</p>
 <p><b>Pet only.</b> Hold your external Talk button on GPIO1, tap RESET and release Talk when the face appears. Pip skips Wi-Fi and cloud activation until the next normal restart.</p>
 <p><b>Check audio offline.</b> In pet-only mode, hold Volume + for 1.5 seconds. Release it and speak when you see <b>MIC TEST</b>. Pip plays the three-second clip back through the speaker. This test runs in memory.</p>
 <h3>For voice conversations</h3>
@@ -92,9 +94,26 @@ footer{padding:16px 0 36px;border-top:1px solid var(--line);font-size:14px;color
 <tr><td>Hold the pad</td><td>Hold for a little over one second while idle to toggle a nap.</td></tr>
 <tr><td>Shake briefly</td><td>Two quick changes of motion make Pip dizzy. Support the board and all wires.</td></tr>
 <tr><td>Volume + or −</td><td>Press once to adjust volume. Hold Volume + in pet-only mode for a three-second record and playback test.</td></tr>
+<tr><td>Hold Volume −</td><td>Hold for 1.5 seconds to cycle through Mood, Status and Off. Pip remembers the setting after reset.</td></tr>
 <tr><td>Wait</td><td>Eyes close and dim after 90 seconds of inactivity. The screen goes dark after another three minutes. The wake word remains available when paired and online.</td></tr>
 <tr><td>Hold Talk</td><td>Hold for just over two seconds while idle to reopen Wi-Fi setup. Use a normal reset to exit pet-only mode.</td></tr></tbody></table>
-<p>Voice mode takes priority over gestures. Moving bars mean listening, dots mean waiting and the mouth tracks the level of speaker audio. A crossed-out signal in the corner indicates offline operation or a connection error.</p></article>
+<p>Voice mode takes priority over gestures. Moving bars mean listening, dots mean waiting and the mouth tracks the level of speaker audio. A crossed-out signal in the corner indicates offline operation or a connection error.</p>
+<h3>Read the RGB light</h3>
+<p>Mood adds colors for expressions. Status shows the current activity. Off keeps the LEDs dark. A nap turns the light off in both active modes.</p>
+<table><tbody>
+<tr><td><i style="--c:#25de77"></i>Green</td><td>Ready for a conversation</td></tr>
+<tr><td><i style="--c:#ff9793"></i>Rose</td><td>Pet-only mode</td></tr>
+<tr><td><i style="--c:#ff9b19"></i>Amber</td><td>Wi-Fi setup or pairing</td></tr>
+<tr><td><i style="--c:#9271ff"></i>Violet</td><td>Joining Wi-Fi, connecting or thinking</td></tr>
+<tr><td><i style="--c:#358bff"></i>Blue</td><td>Listening or recording a mic test</td></tr>
+<tr><td><i style="--c:#02dfed"></i>Cyan</td><td>Speaking or playing back the mic test. Brightness follows the audio.</td></tr>
+<tr><td><i style="--c:#ffcf00"></i>Gold</td><td>Timer running. Faster pulses for five seconds when time is up.</td></tr>
+<tr><td><i style="--c:#fb4343"></i>Red</td><td>Connection lost or device error</td></tr>
+</tbody></table>
+<p>In Mood mode, hearts turn the light pink. A smile or wink turns it yellow. A shake or surprise turns it orange. The preview shows the light beside an activity label for clarity. Your OLED stays monochrome.</p>
+<details><summary>Optional case light on GPIO13</summary>
+<p>With USB unplugged, connect one WS2812B breakout to 5V and GND. Connect GPIO13 to a 5 V 74AHCT125 buffer input, tie its matching active-low enable to GND, then connect the output through 330 Ω to the LED’s DIN. Use a common ground. Keep 5 V away from GPIO.</p>
+<p>Leave GPIO13 free of any other device. Boot into pet-only mode and press Volume − three times quickly to toggle the extra LED. Check for CASE LED ON or CASE LED OFF. The setting persists across resets. The optional light mirrors the onboard one.</p></details></article>
 <article id="help" hidden><h2>First checks</h2>
 <details open><summary>Board missing or unable to connect</summary><p>Use desktop Chrome or Edge and a USB data cable. Close other serial tools. Hold the built-in BOOT button, tap RESET, then release BOOT. Connect again. BOOT is separate from the external Talk switch.</p></details>
 <details><summary>Blank or shifted screen</summary><p>Tap the touch pad. Check for an I²C SSD1306, 128 × 64 at 0x3C or 0x3D. Verify SDA and SCL. Try disconnecting the MPU6050 with power off. An SPI display or SH1106 needs a different driver.</p></details>

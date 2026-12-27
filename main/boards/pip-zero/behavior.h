@@ -17,7 +17,9 @@ enum Event : unsigned {
     Down = 64,
     Cuddle = 128,
     Timer = 256,
-    MicTest = 512
+    MicTest = 512,
+    LightCycle = 1024,
+    MirrorToggle = 2048
 };
 
 inline Mood Emotion(std::string_view name) {

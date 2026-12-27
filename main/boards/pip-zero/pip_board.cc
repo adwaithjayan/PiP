@@ -11,6 +11,8 @@
 #include "codecs/no_audio_codec.h"
 #include "display/display.h"
 #include "peripherals.h"
+#include "pixels.h"
+#include "settings.h"
 #include "wifi_board.h"
 
 // Existing peak accumulator in this fork's AudioCodec::OutputData.
@@ -100,7 +102,7 @@ public:
     PipBoard()
         : talk_(TALK_PIN, false, 2200),
           up_(VOL_UP),
-          down_(VOL_DOWN),
+          down_(VOL_DOWN, false, 1500, 300),
           pad_(PET_PAD, true, 1050, 350),
           brain_(esp_random()) {
         local_only_ = gpio_get_level(TALK_PIN) == 0;
@@ -109,6 +111,8 @@ public:
         up_.OnClick([this] { Post(Up); });
         up_.OnLongPress([this] { Post(MicTest); });
         down_.OnClick([this] { Post(Down); });
+        down_.OnLongPress([this] { Post(LightCycle); });
+        down_.OnMultipleClick([this] { Post(MirrorToggle); }, 3);
         pad_.OnClick([this] { Post(Tap); });
         pad_.OnDoubleClick([this] { Post(Talk); });
         pad_.OnMultipleClick([this] { Post(Timer); }, 3);
@@ -151,6 +155,9 @@ private:
     MicCheck mic_;
     Frame frame_;
     Peripherals bus_;
+    LightState lights_;
+    Pixel onboard_, case_led_;
+    bool mirror_ = false;
     bool local_only_ = false;
     std::atomic<bool> online_{false};
     std::atomic<unsigned> pending_{0};
@@ -183,8 +190,30 @@ private:
             display_.ShowNotification(msg, 1500);
         });
     }
+    void LightInput(unsigned event) {
+        if (event & LightCycle) {
+            lights_.mode = NextMode(lights_.mode);
+            Settings("pip", true).SetInt("lights", static_cast<int>(lights_.mode));
+            const char* label = lights_.mode == LightMode::Mood     ? "LED MOOD"
+                                : lights_.mode == LightMode::Status ? "LED STATUS"
+                                                                    : "LED OFF";
+            display_.ShowNotification(label, 2000);
+        }
+        if (local_only_ && (event & MirrorToggle)) {
+            if (mirror_)
+                case_led_.Stop();
+            else if (!case_led_.Start(CASE_RGB)) {
+                display_.ShowNotification("CASE LED ERROR", 2000);
+                return;
+            }
+            mirror_ = !mirror_;
+            Settings("pip", true).SetBool("case_led", mirror_);
+            display_.ShowNotification(mirror_ ? "CASE LED ON" : "CASE LED OFF", 2000);
+        }
+    }
     void Input(unsigned& event, DeviceState s, bool online, int64_t now) {
         auto& app = Application::GetInstance();
+        LightInput(event);
         if (event & Up)
             Volume(10);
         if (event & Down)
@@ -228,12 +257,14 @@ private:
         }
         switch (timer_.Update(now, event & Timer)) {
             case Countdown::Change::Started:
+                lights_.alarm_until = 0;
                 display_.ShowNotification("5 MIN TIMER", 1200);
                 break;
             case Countdown::Change::Cancelled:
                 display_.ShowNotification("TIMER OFF", 1200);
                 break;
             case Countdown::Change::Done:
+                lights_.alarm_until = now + 5000;
                 event |= Cuddle;
                 display_.ShowNotification("TIME IS UP!", 5000);
                 break;
@@ -300,6 +331,10 @@ private:
         bus_.Present(frame_, false, false);
     }
     void Run() {
+        lights_.local = local_only_;
+        lights_.mode = ReadMode(Settings("pip").GetInt("lights"));
+        onboard_.Start(STATUS_RGB);
+        mirror_ = Settings("pip").GetBool("case_led") && case_led_.Start(CASE_RGB);
         bus_.Init();
         boot_ = Millis();
         int64_t retry = boot_ + 12000;
@@ -322,6 +357,15 @@ private:
                 phase = Phase::Connecting;
             auto pose = brain_.Step(now, event, phase, !online || msg.error, msg.mood,
                                     g_kendev_audio_peak.exchange(0));
+            lights_.state = state;
+            lights_.error = msg.error;
+            lights_.pairing = (state == kDeviceStateWifiConfiguring && now < setup_until_) ||
+                              (state == kDeviceStateActivating && msg.code[0]);
+            lights_.timer = timer_.Seconds(now) > 0;
+            auto color = LightColor(now, pose, lights_);
+            onboard_.Show(color);
+            if (mirror_)
+                case_led_.Show(color);
             Paint(pose, msg, state, now);
             previous_ = state;
             vTaskDelayUntil(&start, pdMS_TO_TICKS(50));

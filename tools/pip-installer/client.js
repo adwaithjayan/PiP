@@ -2,7 +2,9 @@ import { ESPLoader, Transport } from 'esptool-js';
 
 const $ = id => document.getElementById(id);
 const bytes4MB = 4 * 1024 * 1024;
-let loader, transport, image, busy = false;
+let loader, transport, image, busy = false, updateOnly = false;
+const fullWarning = $('warning').textContent;
+const previous = 'bba4898afce5f60ebae0521207182b1ba51431aa1d9c6d967e4bdb55a1e6bffb';
 const available = Boolean(navigator.serial && globalThis.crypto?.subtle);
 
 function tab(id) {
@@ -35,13 +37,35 @@ function progress(what, written, total) {
 async function close() {
   try { await transport?.disconnect(); } catch {}
   transport = loader = null;
-  $('agree').checked = false;
+  chooseWrite(false);
   ui(false);
+}
+function chooseWrite(update) {
+  updateOnly = update;
+  $('agree').checked = false;
+  $('warning').textContent = update
+    ? 'Compatible Pip found. This update writes only the app and keeps Wi-Fi and device settings.'
+    : fullWarning;
+  $('install').textContent = update ? 'Update Pip' : 'Install Pip';
+}
+async function hash(data) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+  return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function matchesPip(backup) {
+  // Compare the installed bootloader, partition table, app and assets with
+  // a released image. Ignore only the writable NVS, OTA and PHY settings.
+  const candidate = backup.slice(0,image.length);
+  candidate.fill(0xff,0x9000,0x10000);
+  const sha = await hash(candidate);
+  if (sha !== previous && sha !== EXPECTED_SHA) return false;
+  // Also protect local rebuilds with changed assets or partition layouts.
+  return image.subarray(0,0x9000).every((v,i)=>v===candidate[i]) &&
+    image.subarray(0x300000).every((v,i)=>v===candidate[i+0x300000]);
 }
 async function validateImage() {
   const data = Uint8Array.from(atob($('firmware').textContent.trim()), c=>c.charCodeAt(0));
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',data));
-  const sha = Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+  const sha = await hash(data);
   if (sha !== EXPECTED_SHA || data[0] !== 0xe9 || data[12] !== 9 ||
       data[65536] !== 0xe9 || data[65548] !== 9 || data.length <= 0x300000 || data.length > bytes4MB)
     throw Error('The embedded S3 image is incomplete or changed. Download a fresh copy.');
@@ -89,6 +113,7 @@ $('backup').onclick = async () => {
     progress('Backing up', 0, bytes4MB);
     const copy = await loader.readFlash(0, bytes4MB, (_,done,total)=>progress('Backing up',done,total));
     if (copy.length !== bytes4MB) throw Error('Incomplete backup.');
+    chooseWrite(await matchesPip(copy));
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob([copy],{type:'application/octet-stream'}));
     link.download='S3-Zero-backup-'+Date.now()+'.bin';
@@ -108,8 +133,10 @@ $('install').onclick = async () => {
   ui(true);
   try {
     progress('Installing Pip',0,1);
+    const file = updateOnly ? {data:image.slice(0x10000,0x300000),address:0x10000}
+                            : {data:image,address:0};
     await loader.writeFlash({
-      fileArray:[{data:image,address:0}],flashMode:'keep',flashFreq:'keep',flashSize:'keep',
+      fileArray:[file],flashMode:'keep',flashFreq:'keep',flashSize:'keep',
       compress:true,eraseAll:false,
       reportProgress:(_,done,total)=>progress('Installing Pip',done,total)
     });

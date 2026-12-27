@@ -13,3 +13,7 @@ constexpr gpio_num_t I2C_SCL = GPIO_NUM_9;
 constexpr gpio_num_t VOL_UP = GPIO_NUM_10;
 constexpr gpio_num_t VOL_DOWN = GPIO_NUM_11;
 constexpr gpio_num_t PET_PAD = GPIO_NUM_12;
+
+// The Waveshare Zero has a built-in WS2812. The second output is opt-in.
+constexpr gpio_num_t STATUS_RGB = GPIO_NUM_21;
+constexpr gpio_num_t CASE_RGB = GPIO_NUM_13;
