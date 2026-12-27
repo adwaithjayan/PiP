@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/contents/flasher/releases.json?ref=$GITHUB_SHA" --jq .content | base64 -d > versions.json
+          curl --fail --silent --show-error --retry 3 "https://raw.githubusercontent.com/$GH_REPO/$GITHUB_SHA/flasher/releases.json" -o versions.json
           jq -r '.[] | [.tag,.sha256,.commit] | @tsv' versions.json > uploads.tsv
           while read -r tag sha commit; do
             [[ "$tag" =~ ^v[0-9]+[.][0-9]+([.][0-9]+)?(-beta[.][0-9]+)?$ ]]
@@ -35,7 +35,7 @@ jobs:
               echo "$sha  $tag/$file" | sha256sum -c -
               continue
             fi
-            gh api "repos/$GH_REPO/contents/downloads/$tag/$file?ref=$commit" -H 'Accept: application/vnd.github.raw+json' > "$file"
+            curl --fail --silent --show-error --retry 3 "https://raw.githubusercontent.com/$GH_REPO/$commit/downloads/$tag/$file" -o "$file"
             echo "$sha  $file" | sha256sum -c -
             gh release upload "$tag" "$file"
           done < uploads.tsv
