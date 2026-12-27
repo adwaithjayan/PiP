@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pip · Connect to Wi-Fi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#152723;color:#f9f7e6;font:16px/1.5 system-ui,sans-serif}
+main{max-width:440px;padding:clamp(22px,6vw,36px);margin:3vh auto}header{display:flex;align-items:center;gap:12px;font-weight:800;font-size:22px;letter-spacing:-1px}
+svg{width:55px;color:#ccf69d}h1{line-height:1.1;letter-spacing:-1.3px;font-size:32px;margin:32px 0 10px}
+p{color:#c3d2cb;margin:0 0 21px}label{display:block;font-weight:600;font-size:14px;margin:16px 0 7px}
+input,button,select{width:100%;font:inherit;padding:14px;border-radius:12px;border:1px solid #517064;background:#203832;color:#fff;min-width:0}
+button{background:#ccf69d;color:#17342a;font-weight:700;border:0;cursor:pointer;margin-top:18px}button:disabled{opacity:.6}
+.row{display:flex;gap:9px}.row button{width:auto;font-size:14px;color:#ccf69d;background:#27473f;margin:0}
+#status{color:#ffce90;font-size:14px;margin:10px 0}footer{margin-top:25px;font-size:13px;color:#b6c9be}
+</style>
+<main>
+<header><svg viewBox="0 0 60 40" fill="currentColor" aria-hidden="true"><path d="M30 11Q12 5 19 2Q28 0 30 8Q33 0 43 1Q46 8 30 11"/><rect x="6" y="13" width="12" height="18" rx="6"/><rect x="42" y="13" width="12" height="18" rx="6"/><path d="M24 29Q30 38 36 29" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>Pip</header>
+<h1>Connect to Wi-Fi</h1>
+<p>Choose your 2.4 GHz network. Pip will remember it on this device.</p>
+<form id="join">
+<label for="nearby">Nearby networks</label>
+<div class="row"><select id="nearby"><option>Searching…</option></select><button type="button" id="scan">Refresh</button></div>
+<label for="ssid">Network name</label><input id="ssid" maxlength="32" required autocomplete="off" autocapitalize="none" spellcheck="false">
+<label for="pass">Password</label><div class="row"><input id="pass" type="password" maxlength="64" autocomplete="off"><button type="button" id="show">Show</button></div>
+<button id="go">Connect Pip</button><p id="status" role="status"></p>
+</form>
+<footer>Voice conversations use XiaoZhi online. For offline pet mode, hold the Talk button while resetting Pip, then release it when the face appears.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), networks=$('nearby'), pass=$('pass'), ssid=$('ssid'), msg=$('status');
+async function scan(){
+ $('scan').disabled=true;
+ try{
+  const d=await (await fetch('/scan',{cache:'no-store'})).json();
+  networks.replaceChildren(new Option('Choose a network',''));
+  for(const name of new Set(d.aps.map(x=>x.ssid))) if(name) networks.add(new Option(name,name));
+  if(networks.length===1) networks.options[0].text='Enter a name below';
+ }catch{networks.replaceChildren(new Option('Enter a name below',''))}
+ finally{$('scan').disabled=false}
+}
+networks.onchange=()=>{ssid.value=networks.value;pass.focus()};
+$('scan').onclick=scan;
+$('show').onclick=()=>{const hidden=pass.type==='password';pass.type=hidden?'text':'password';$('show').textContent=hidden?'Hide':'Show'};
+$('join').onsubmit=async e=>{
+ e.preventDefault();if($('go').disabled)return;
+ if(new TextEncoder().encode(ssid.value).length>32){msg.textContent='The network name exceeds 32 bytes.';return}
+ $('go').disabled=true;msg.textContent='Checking the connection…';
+ try{
+  const res=await fetch('/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid:ssid.value,password:pass.value})});
+  if(!(await res.json()).success)throw Error();
+  pass.value='';location.replace('/done.html');
+ }catch{msg.textContent='Could not join. Check the name, password and 2.4 GHz signal.';$('go').disabled=false}
+};
+scan();
+</script>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "pip-zero-installer",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esptool-js": "0.8.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
