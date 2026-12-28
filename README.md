@@ -4,11 +4,12 @@
 
 PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, stroke the touch pad for hearts, or shake the board to make PiP dizzy. The face, timer, microphone test and microSD playback work offline. Pair with XiaoZhi for online conversations.
 
-**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.5 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.2) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
+**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.5 Beta 3](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.3) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
 
 | Firmware | What you get | Merged firmware |
 | --- | --- | --- |
 | [v1.1 · stable](https://adwaithjayan.github.io/PiP/?version=v1.1) | The original pet and RGB feedback. Default on the website | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.1/Pip-S3-Zero.bin) |
+| [v1.5 Beta 3](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.3) | Talk only, microphone filtering and diagnostics, external colour commands and two-pad hugs | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.3/Pip-S3-Zero.bin) |
 | [v1.5 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.2) | Tap-to-record training, phone settings, voice screens, animated motion, light controls and RX option | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.2/Pip-S3-Zero.bin) |
 | [v1.5 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1) | Personal HTTPS playlist, music controls and English voice requests | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Scheduled alarms with SD songs, animated bell and weather scenes | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.4.0-beta.1/Pip-S3-Zero.bin) |
@@ -17,7 +18,7 @@ PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, 
 | [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Custom pins, personal wake phrase, clock, weather and WAV playback | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Original expressions, gestures, voice chat and timer | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.0/Pip-S3-Zero.bin) |
 
-**v1.5 Beta 2 is a test release.** See the [focused retest](docs/hardware-check.md). Wake accuracy, speech playback, Wi-Fi setup and SD playback still need verification on hardware. If the board or amplifier becomes unusually hot, disconnect power. Check the supply, wiring and speaker load before reconnecting.
+**v1.5 Beta 3 is a test release.** See the [focused retest](docs/hardware-check.md). Wake accuracy, speech playback, Wi-Fi setup and SD playback still need verification on hardware. If the board or amplifier becomes unusually hot, disconnect power. Check the supply, wiring and speaker load before reconnecting.
 
 ## Flash over USB
 
@@ -70,6 +71,7 @@ For Touch B, select **Hardware → Touch B → RX · GPIO 44** and enable two pa
 | Diagnostics | Check the OLED and RGB light. Watch microphone peaks, motion and pad readings. Run an offline speaker or three-second microphone test. |
 | Pet & touch | Adjust stroke duration, swipe window, shake threshold and nap delay. Enable or mute gestures and try each sound. |
 | Assistant | Name the assistant, teach or erase a personal phrase and adjust its matching threshold. |
+| AI settings | Prepare a private XiaoZhi draft without USB. Review and save in XiaoZhi. |
 | Lighting | Control brightness and mirror the onboard light to one to eight WS2812B pixels. |
 | Clock & weather | Pick the first screen, set the UTC offset, sync time over USB and optionally set city coordinates. |
 | Alarms | Check PiP’s local time, set three repeating alarms and choose a chime or SD track. |
@@ -78,7 +80,7 @@ For Touch B, select **Hardware → Touch B → RX · GPIO 44** and enable two pa
 
 After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. v1.3 through v1.5 share the hardware profile with v1.2 Beta 2 and can import the v1.2 Beta 1 pins. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
 
-### Wi-Fi and phone settings in Beta 2
+### Wi-Fi and phone settings from Beta 2
 
 - **USB** — In Overview, enter the 2.4 GHz network name and password under Change Wi-Fi. Use a trusted USB connection. Press **Save Wi-Fi to PiP**, then reset normally. PiP tries the new network first if visible. This queues credentials without testing them. Re-entering a name replaces its password. PiP can fall back to another saved network.
 - **Phone** — When PiP is online and idle, hold Talk for just over two seconds or choose **Open phone setup** in Overview. Chat pauses. Join the temporary PiP hotspot with the password on the OLED. Stay connected even if the phone reports no internet. Open **http://192.168.4.1** in the phone browser. Tap Talk to redisplay the code if needed.
@@ -86,11 +88,28 @@ After editing, verify all assignments and choose **Save to PiP**. Disconnect pow
 - To **test a new network** before saving it, use Connect to Wi-Fi on the same phone page. Keep passwords, flash backups and private URLs out of reports.
 - **Lighting** lets you disable the onboard RGB separately. Save the external strip setting in your profile, then restart. Try “Red lights”, “Green lights”, “Blue lights”, “Pulse lights”, “Lights off” or “Automatic lights”. These temporary overrides affect enabled lights and clear after reset or cycling the light mode.
 
+### Listening and external lights in Beta 3
+
+- **Clipping** means a recording is too loud to represent without losing detail. In **Diagnostics**, check the sample counter while you speak at your usual distance. If it reports clipping, reduce **Hardware → Mic gain**, save and restart. Compare the offline mic test with an online reply. Isolate the mic from the speaker and keep its sound inlet clear.
+- **Hardware → Listening** offers low-frequency filtering and noise reduction, on by default. These reduce rumble and background noise. Misheard words can also come from speaker feedback or online transcription. Try the same short sentence five times with and without the filter. Save the listening mode and restart after changing it.
+- **Talk only** pauses both wake phrases. When online and idle, tap Talk, wait for the listening animation, speak, then tap Talk to send. A turn ends after 15 seconds at most. The mic remains available for recording. Return to **Wake phrases and Talk** before training. The phone setup page also offers gain, filtering and Talk only.
+- **External strip** requires an enabled, connected WS2812B strip. Save the setting, then restart. Try “Set the external LED to purple”, “External LED rainbow”, “External LED pulse”, “Turn off the external LED” or “External LED follow” online. The onboard status light stays independent. USB Studio and phone setup can apply a custom colour. Overrides are temporary. Alarms, upgrades and the RGB test get priority. Shared lighting commands and a restart restore normal tracking.
+
+### XiaoZhi settings
+
+Open [Studio → AI settings](https://adwaithjayan.github.io/PiP/?view=ai) on your phone or computer. No USB connection is needed. Prepare changes for Role (voice, language, instructions and speech controls), Model & memory, Speaker Recognition and Extensions. Use the exact options your account offers. Leave other fields unchanged. To avoid the built-in music catalogue, switch Music off under Extensions in XiaoZhi. PiP’s own playlist and SD playback have separate controls.
+
+The device protocol does not expose an account editor. Studio cannot fetch or save your profile. Reconnect your phone to the internet after device setup. Open [XiaoZhi](https://xiaozhi.me/), choose your assistant and transfer the changes into Configure. Manage memory entries, voice enrolment and MCP endpoints there. PiP registers its external light command over the existing session. No private endpoint token is needed.
+
+On desktop you can [download the optional form helper](https://adwaithjayan.github.io/PiP/downloads/v1.5.0-beta.3/PiP-Cloud-Helper.zip) and [follow the installation steps](https://github.com/adwaithjayan/PiP/tree/main/flasher/helper). It tries to fill visible English controls one tab at a time. It was tested on simulated controls and may skip or misidentify fields on the live site. Review all changes in XiaoZhi before saving. Studio keeps drafts in memory until you leave or reload. Exported JSON files are private plain text. Keep secrets out of them.
+
 ### Assistant and gestures
 
 PiP is the device name. The assistant nickname defaults to PiP on a fresh installation. Use **Assistant** to choose a name such as Lumi. After saving and restarting, pair the board, wait for it to be idle and press **Teach**. In Beta 2, tap Touch A or **Record sample** and say “Hey Lumi” immediately when REC appears. Wait for the take to finish (about two seconds). Repeat for three accepted takes. A quiet or mismatched take can be retried. Cancel training keeps the previous phrase. Renaming alone does not retrain the detector. The board stores local voice features and keeps “Hi ESP” available. This experimental feature may miss a phrase or wake by mistake.
 
 After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on English transcripts returned by XiaoZhi. Beta 2 keeps a requested clock or weather page visible during the spoken reply. A shake spins the eyes and a tilt shifts the gaze. An animated crossed Wi-Fi symbol indicates a lost connection. Online conversations and the wake label can go to XiaoZhi. XiaoZhi manages the cloud voice and persona. Use **My music** to give your own playlist priority for supported English music commands.
+
+In Beta 3, enable two pads and tap both together on the idle face for a hug with paired hearts. PiP groups overlapping contacts detected within 70 ms. Release both before the next gesture. For a directional swipe, start the second contact a little later.
 
 By default, touch the first pad for half a second and release for hearts. A single digital TTP223 measures contact time. For directional swipes, enable the second pad and sweep over both within 370 ms. The timing is adjustable. Touch sensitivity itself depends on the module.
 
@@ -122,7 +141,7 @@ Each enabled alarm repeats weekly on the selected days. Simultaneous slots ring 
 Beta 2 starts with personal Wi-Fi playback off, including after updating from Beta 1. Saved titles and links stay on the device. Enable **Allow personal Wi-Fi playback** under My music to use this section. Double-tap Touch A during streaming to stop the track and request voice chat. A single tap still pauses. XiaoZhi handles its own catalog and online audio separately. Its agent settings determine whether its music service is available. The S3 has no Bluetooth Classic A2DP sink.
 
 1. Put MP3 or 16-bit PCM WAV files you have permission to stream on your own HTTPS file server or cloud object storage. Use the direct file URL. In a private browser window, check that it serves the file without a login, redirect or player page. Public links can be opened by others. Keep private recordings off public hosts.
-2. In [PiP Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.2), use **Connect device → My music**. Choose one of six slots, enter a short title, paste the URL and choose **Save to playlist**. There is no need to restart. Stop streaming before replacing or removing tracks.
+2. In [PiP Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.3), use **Connect device → My music**. Choose one of six slots, enter a short title, paste the URL and choose **Save to playlist**. There is no need to restart. Stop streaming before replacing or removing tracks.
 3. Boot normally and wait until PiP is online and idle. Select a track or press **Play** to start at the first occupied slot. Try pause, previous, next and stop. Choose play through, repeat all, repeat track or shuffle and save playback settings. The OLED shows the track name and moving bars.
 4. To start by voice, leave **Prefer my playlist** enabled, wake PiP and say “Play my music”, “Play music” or “Play track two”. Track numbers refer to slots 1–6. XiaoZhi still receives the voice request. PiP waits for a matching English transcript and an idle speaker before starting your playlist. The server may begin a reply first. Other requests, including arbitrary song titles, can still use the provider. The buttons and Studio select your music directly.
 5. Double-press Volume − to start or stop. Tap Touch A to pause or resume, double-press Volume + for next and press Talk for previous. Voice activity, a scheduled alarm or a Wi-Fi disconnect can stop playback. To listen without Wi-Fi, reboot in pet-only mode with your microSD card.
@@ -185,7 +204,7 @@ npm run build
 
 The firmware is `.build/xiaozhi/build/merged-binary.bin`. For host tests only, run `python3 tools/prepare.py --prepare-only` and `sh tools/test.sh` on Linux with a C++17 compiler. The test suite uses AddressSanitizer and UndefinedBehaviorSanitizer.
 
-Run `npm run site` in `flasher/` to bundle the hosted site from the published catalog without a local firmware build. To test it, use Python with Playwright and Chromium and run `python3 tools/test_studio.py` from the project root.
+Run `npm run site` in `flasher/` to bundle the hosted site from the published catalog without a local firmware build. To test it, use Python with Playwright and Chromium and run `python3 tools/test_studio.py` and `python3 tools/test_ai.py` from the project root.
 
 The self-contained installer is `flasher/out/Install-Pip.html`. It embeds your local beta image. The hosted `index.html` defaults to v1.1. Only approved release hashes are supported. Each entry in `flasher/releases.json` pins the version, digest and staging commit used by the release workflow. The workflow verifies existing assets and attaches missing firmware to existing releases.
 

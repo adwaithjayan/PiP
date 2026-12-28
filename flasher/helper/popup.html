@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>PiP profile helper</title>
+<style>
+body{font:14px/1.5 system-ui;color:#182e2a;width:324px;margin:18px}
+h1{font-size:18px}p{color:#526560}input,select,button{display:block;width:100%;margin:6px 0 14px;box-sizing:border-box}
+select,button{font:inherit;padding:9px;border:1px solid #ccd8d2;border-radius:8px}
+button{background:#143e35;color:white;cursor:pointer}button:disabled{opacity:.45}
+ul{padding:0;list-style:none;overflow-wrap:anywhere;white-space:pre-wrap;max-height:215px;overflow:auto}li{padding:6px;border-bottom:1px solid #dfe6e2}
+</style></head>
+<body><h1>PiP · Review draft</h1>
+<p>Open Configure in English on xiaozhi.me. Select the matching tab here. Review the form before you save in XiaoZhi.</p>
+<label>Private draft<input type="file" id="draft" accept=".json,application/json"></label>
+<label>Visible tab<select id="section" disabled></select></label>
+<ul id="review"></ul>
+<button id="fill" disabled>Fill visible fields</button><div role="status" id="status"></div>
+<script src="schema.js"></script><script src="fill.js"></script><script src="popup.js"></script></body></html>

@@ -2,6 +2,7 @@
 #include <driver/gpio.h>
 #include <nvs.h>
 #include "profile.h"
+#include "mic_filter.h"
 namespace pip {
 template <class T>
 inline bool LoadRecord(const char* key, T& record) {
@@ -21,6 +22,13 @@ inline bool SaveRecord(const char* key, const T& record) {
     bool ok = nvs_set_blob(h, key, &record, sizeof(T)) == ESP_OK && nvs_commit(h) == ESP_OK;
     nvs_close(h);
     return ok;
+}
+inline const Listening& MicMode(){
+    static const Listening active=[](){
+        Listening p{};
+        return LoadRecord("micMode",p)&&p.Valid()?p:Listening{};
+    }();
+    return active;
 }
 inline const Profile& Active() {
     static const Profile active = [] {

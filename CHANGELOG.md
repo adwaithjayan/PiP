@@ -1,5 +1,13 @@
 # PiP releases
 
+## v1.5.0-beta.3
+
+- Adjust raw microphone gain before clipping. Check clipped samples in Diagnostics. Test low-frequency filtering, WebRTC noise reduction and a Talk-only setting in USB Studio or Wi-Fi setup.
+- Control the external strip independently by voice, USB or phone. PiP also registers an external LED tool in the device session.
+- Tap both pads together for a hug. Directional swipes and single-pad strokes remain separate.
+- Prepare private drafts for four XiaoZhi tabs in Studio. An optional desktop helper fills supported visible form controls. Review and save in XiaoZhi. No live account access is included.
+- Hardware, heat, voice and SD tests remain open. The default stable firmware stays at v1.1.
+
 ## v1.5.0-beta.2
 
 - Tap Touch A or use Record sample for each wake example. Quiet captures give retry feedback. PiP shows its own version at startup.

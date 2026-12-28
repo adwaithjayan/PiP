@@ -12,6 +12,7 @@
 #include "preferences.h"
 #include "settings.h"
 #include "streaming.h"
+#include "strip.h"
 #include "voice.h"
 
 namespace pip {
@@ -39,6 +40,8 @@ enum Control : unsigned {
 struct Readings {
     std::atomic<int> mic{-1}, delta{0}, touch{0}, oled{0}, card{0}, total{-1}, space{-1}, volume{0},
         light{0};
+    std::atomic<unsigned> samples{0}, clipping{0};
+    std::atomic<bool> caseReady{false};
     std::atomic<bool> imu{false}, online{false}, audioBusy{false};
     static void Peak(std::atomic<int>& field, int value) {
         int prev = field.load();
@@ -47,6 +50,13 @@ struct Readings {
     }
 };
 inline Readings readings;
+inline std::atomic<uint32_t> externalColor{Strip::Follow};
+inline bool SetExternalColor(uint32_t color) {
+    if (color >= Strip::Invalid || !readings.caseReady)
+        return false;
+    externalColor = color;
+    return true;
+}
 class Usb {
 public:
     Streams streams;
@@ -83,6 +93,7 @@ private:
     Card* card_ = nullptr;
     int start_ = -1;
     bool changed_ = false;
+    Listening listening_ = MicMode();
     Profile saved_{};
     void Reply(const char* result, int id, char* mobile = nullptr, size_t cap = 0) {
         auto root = cJSON_CreateObject();
@@ -90,7 +101,7 @@ private:
             return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "1.5.0-beta.2");
+        cJSON_AddStringToObject(root, "version", "1.5.0-beta.3");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
@@ -102,6 +113,12 @@ private:
         cJSON_AddStringToObject(root, "takeNote", PersonalVoice().Note());
         cJSON_AddBoolToObject(root, "onboard", onboard.load());
         cJSON_AddBoolToObject(root, "streaming", streaming.load());
+        cJSON_AddBoolToObject(root, "manual", bool(listening_.manual));
+        cJSON_AddBoolToObject(root, "manualActive", bool(MicMode().manual));
+        cJSON_AddBoolToObject(root, "filter", bool(listening_.filter));
+        cJSON_AddBoolToObject(
+            root, "micPending",
+            listening_.manual != MicMode().manual || listening_.filter != MicMode().filter);
         auto pins = cJSON_AddArrayToObject(root, "config");
         Profile cfg = changed_ ? saved_ : Active();
         if (!changed_)
@@ -124,6 +141,10 @@ private:
         cJSON_AddNumberToObject(live, "oled", readings.oled.load());
         cJSON_AddBoolToObject(live, "imu", readings.imu.load());
         cJSON_AddNumberToObject(live, "delta", readings.delta.exchange(0));
+        cJSON_AddBoolToObject(live, "external", readings.caseReady.load());
+        cJSON_AddNumberToObject(live, "strip", externalColor.load());
+        cJSON_AddNumberToObject(live, "samples", readings.samples.exchange(0));
+        cJSON_AddNumberToObject(live, "clipping", readings.clipping.exchange(0));
         cJSON_AddNumberToObject(live, "mic", readings.mic.exchange(-1));
         cJSON_AddNumberToObject(live, "touch", readings.touch.exchange(0));
         cJSON_AddNumberToObject(live, "volume", readings.volume.load());
@@ -210,6 +231,21 @@ private:
             auto field = cJSON_GetObjectItemCaseSensitive(root, key);
             return Integer(field) ? field->valueint : -1;
         };
+        if (cmd == "strip") {
+            auto color = cJSON_GetObjectItemCaseSensitive(root, "color");
+            if (!cJSON_IsString(color))
+                return "missing colour";
+            return SetExternalColor(Strip::Parse(color->valuestring))
+                       ? "ok"
+                       : "enable the external LED strip first or check the colour";
+        }
+        if (cmd == "micMode") {
+            Listening choice{number("manual"), number("filter")};
+            if (!choice.Valid() || !SaveRecord("micMode", choice))
+                return "could not save microphone mode";
+            listening_ = choice;
+            return "ok";
+        }
         if (cmd == "wifi") {
             auto name = cJSON_GetObjectItemCaseSensitive(root, "ssidHex");
             auto key = cJSON_GetObjectItemCaseSensitive(root, "passHex");
@@ -362,6 +398,8 @@ private:
         else if (cmd == "pet")
             actions.fetch_or(Offline);
         else if (cmd == "train") {
+            if (MicMode().manual)
+                return "disable Talk only and restart before training";
             if (!ready || local)
                 return "pair and wait for idle";
             actions.fetch_or(Train);
@@ -402,10 +440,11 @@ public:
         auto json = cJSON_ParseWithOpts(input, nullptr, true);
         auto field = cJSON_GetObjectItemCaseSensitive(json, "cmd");
         std::string_view cmd = cJSON_IsString(field) ? field->valuestring : "";
-        const char* result = cmd == "read"       ? "ok"
-                             : cmd == "save"     ? Save(json, true)
-                             : cmd == "switches" ? Handle(json)
-                                                 : "USB required";
+        const char* result = cmd == "read"   ? "ok"
+                             : cmd == "save" ? Save(json, true)
+                             : (cmd == "switches" || cmd == "micMode" || cmd == "strip")
+                                 ? Handle(json)
+                                 : "USB required";
         Reply(result, 0, out, cap);
         cJSON_Delete(json);
         return *out != 0;

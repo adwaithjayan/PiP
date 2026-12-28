@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string_view>
+#include "strip_names.h"
 namespace pip {
 // The same ordered list is used in the USB editor and in flash. Never
 // silently reinterpret an earlier pin layout after a firmware update.
@@ -54,7 +55,10 @@ enum class Intent {
     Track5,
     Track6
 };
-inline Intent Command(std::string_view text, std::string_view name = "Lumi") {
+inline Intent Command(std::string_view text, std::string_view name = "Lumi",
+                      uint32_t* external = nullptr) {
+    if (external)
+        *external = Strip::Invalid;
     // English STT can return curly apostrophes and non-ASCII terminal punctuation.
     char plain[128]{};
     unsigned j = 0;
@@ -113,6 +117,11 @@ inline Intent Command(std::string_view text, std::string_view name = "Lumi") {
             s.remove_prefix(std::string_view(prefix).size());
     if (s.substr(0, 7) == "please ")
         s.remove_prefix(7);
+    if (external) {
+        *external = Strip::Request(s);
+        if (*external != Strip::Invalid)
+            return Intent::None;
+    }
     if (s.substr(0, 8) == "show me ")
         s.remove_prefix(8);
     if (s == "the weather" || s == "weather" || s == "what s the weather" ||
@@ -167,8 +176,16 @@ inline Intent Command(std::string_view text, std::string_view name = "Lumi") {
 // detect the order of rising edges and suppress the button library's later tap.
 class Stroke {
 public:
+    static constexpr int Hug = 3;
     int Step(int64_t now, bool a, bool b, int stroke = 350, int swipe = 370) {
         int event = 0;
+        // Both contacts within a scan of each other make one hug.
+        if (a && b && !bounced_ &&
+            ((!left_ && !right_) || (!left_ && now - right_at_ <= 70) ||
+             (!right_ && now - left_at_ <= 70))) {
+            event = Hug;
+            bounced_ = true;
+        }
         if (a && !left_) {
             since_ = now;
             if (now - right_at_ <= swipe && !bounced_)
@@ -187,6 +204,8 @@ public:
             mute_to_ = now + 900;
             right_at_ = left_at_ = -1000;
         }
+        if (bounced_)
+            mute_to_ = std::max(mute_to_, now + 450);
         if (!a && !b)
             bounced_ = false;
         left_ = a;

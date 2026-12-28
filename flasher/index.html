@@ -20,6 +20,7 @@
 <small>CUSTOMIZE</small>
 <button data-id="petPage" data-icon="heart">Pet &amp; touch</button>
 <button data-id="assistant" data-icon="mic">Assistant</button>
+<button data-id="aiPage" data-icon="code">AI settings</button>
 <button data-id="lighting" data-icon="bulb">Lighting</button>
 <button data-id="clockPage" data-icon="clock">Clock &amp; weather</button>
 <button data-id="alarmPage" data-icon="bell">Alarms</button>
@@ -75,6 +76,7 @@
 <details><summary>Verify the selected image</summary><p>PiP Studio checks every image against its release checksum before flashing. The website uses copies downloaded from GitHub Releases. The merged firmware starts at 0x0.</p><a id="binLink">Download .bin</a><p>SHA-256</p><code id="checksum"></code></details>
 </article>
 <div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.5 Beta 1 to stream your own music.</span> <button class="text" data-go="installPage">View firmware</button></div>
+__AI__
 <article id="dashboard" hidden>
 <section><h2>Device status</h2><p id="deviceInfo">Awaiting a USB connection</p><div id="metrics" class="metrics"></div></section>
 <section><h2>Quick controls</h2>
@@ -93,7 +95,7 @@
 <section><h2>Live inputs</h2><p>Move the board or touch a pad. The meters show peaks since the previous reading. The microphone needs active audio capture.</p>
 <div class="meters"><label>Microphone <output id="micValue">—</output><meter id="micLevel" min="0" max="32768" low="1000" high="30000" optimum="16000" value="0"></meter></label>
 <label>Motion change <output id="motionValue">—</output><meter id="motionLevel" min="0" max="24000" value="0"></meter></label></div>
-<div class="metrics" id="inputs"></div></section>
+<div class="metrics" id="inputs"></div><p data-b3 hidden id="clipNote" role="status"></p></section>
 <section><h2>Component checks</h2><p>Check for a striped OLED border and a red, green, blue light sequence. Audio tests require offline pet mode. Keep the speaker volume low.</p>
 <div class="actions"><button data-cmd="display">Test OLED</button><button data-cmd="led">Test RGB</button><button data-cmd="speaker">Test speaker</button><button data-cmd="mic">Record &amp; play 3 s</button></div></section>
 <section><h2>Calibration</h2><p>Adjust microphone gain until normal speech stays below clipping. Reduce the shake threshold for gentler movements. Use the peak meter as a guide.</p><div class="actions"><button data-go="hardware">Display &amp; audio</button><button data-go="petPage">Motion &amp; touch</button></div></section>
@@ -107,11 +109,16 @@
 <details open><summary>Wiring map</summary><div id="wiring"></div><p>OLED and MPU6050 share SDA and SCL. Use 3.3 V logic and a common ground. Check the setup guide for module power.</p></details></section>
 <section data-v2><h2>OLED display</h2><div class="fields"><label>Address<select id="address"><option value="0">Auto detect</option><option value="1">0x3C</option><option value="2">0x3D</option></select></label><label>Contrast<input id="contrast" type="number"></label></div>
 <label class="check"><input id="flip" type="checkbox">Rotate display 180°</label></section>
+<section data-b3 hidden><h2>Listening</h2>
+<div class="fields"><label>Voice input<select id="listenMode"><option value="0">Wake phrases and Talk</option><option value="1">Talk only</option></select></label>
+<label>Audio processing<select id="noiseFilter"><option value="1">Rumble and noise reduction</option><option value="0">Unfiltered</option></select></label></div>
+<p>Talk only pauses both wake phrases. Press Talk to start, speak after the listening animation appears, then press Talk to send. Each turn lasts up to 15 seconds. This is a conversation setting, not a hardware mute.</p>
+<div class="actions"><button type="button" id="saveListening">Save listening mode</button></div><p id="micSaved" role="status"></p></section>
 <section data-v2><h2>Audio calibration</h2><div class="fields"><label>Mic gain (%)<input id="micGain" type="number"></label><label>Maximum volume (%)<input id="volumeLimit" type="number"></label></div><p>Check levels after restarting. Lower the gain if speech sounds distorted.</p></section>
 </article>
 <article id="petPage" hidden>
 <section><h2>Affection gestures</h2><label class="check"><input id="second" type="checkbox">Use two TTP223 pads for swipes</label>
-<p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep.</p>
+<p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. In Beta 3, touch both pads together while PiP is idle for a hug with floating hearts. A swipe still gives the usual heart reaction.</p>
 <div class="fields" data-v2><label>Minimum stroke (ms)<input type="number" id="stroke"></label><label>Swipe window (ms)<input type="number" id="swipe"></label></div></section>
 <section data-v2><h2>Pet behavior</h2><div class="fields"><label>Shake threshold (counts)<input type="number" id="shake"></label><label>Nap after (seconds)<input type="number" id="nap"></label></div>
 <label class="check"><input id="effects" type="checkbox">Play sounds for taps, shakes and affection</label>
@@ -129,10 +136,13 @@
 <section><h2>Personal wake phrase</h2><p id="wakeInfo" aria-live="polite">Read your PiP to check training status.</p>
 <p>Pair PiP, wait for idle and press Teach. Say <strong id="wakeLabel">Hey PiP</strong> three times with pauses. In Beta 2, tap Touch A or Record sample before each take and speak when REC appears. Voice features stay on the device. This experimental detector can miss speech or wake by mistake. “Hi ESP” remains available.</p>
 <div class="actions"><button data-cmd="train">Teach</button><button data-b2 hidden data-cmd="record">Record sample</button><button data-b2 hidden data-cmd="cancelTeach">Cancel training</button><button data-cmd="forget">Forget phrase</button></div></section>
-<section><h2>Online assistant</h2><p>PiP sends voice chat and the wake label to XiaoZhi. Manage the cloud persona, language, voice and music service in <a href="https://xiaozhi.me/" target="_blank" rel="noopener">XiaoZhi</a>. With v1.5 you can route “play music” to your own tracks under My music. Changing a nickname leaves the cloud settings alone.</p></section>
+<section><h2>Online assistant</h2><div class="actions"><button type="button" data-go="aiPage">Open AI settings</button></div><p>PiP sends voice chat and the wake label to XiaoZhi. Manage the cloud persona, language, voice and music service in <a href="https://xiaozhi.me/" target="_blank" rel="noopener">XiaoZhi</a>. With v1.5 you can route “play music” to your own tracks under My music. Changing a nickname leaves the cloud settings alone.</p></section>
 </article>
 <article id="lighting" hidden>
 <section data-b2 hidden><h2>Onboard light</h2><label class="check"><input type="checkbox" id="onboardLight">Enable onboard RGB</label><p>Applies immediately. Control the external strip separately below. Try “Red lights”, “Pulse lights” or “Automatic lights” while online.</p></section>
+<section data-b3 hidden><h2>External colour</h2><p id="stripStatus"></p>
+<div class="actions"><input id="stripPicker" type="color" aria-label="Strip colour" value="#7733ff"><button type="button" data-tint="custom">Apply colour</button><button type="button" data-tint="rainbow">Rainbow</button><button type="button" data-tint="pulse">Pulse</button><button type="button" data-tint="off">Off</button><button type="button" data-tint="follow">Follow status</button></div>
+<p>Try “Set the external LED to purple” or “External LED rainbow”. The onboard light keeps its own status. The override clears on reset, a shared lighting command or a mode change.</p></section>
 <section><h2>Addressable lighting</h2><div class="fields"><label>Light intensity (%)<input id="brightness" type="number" min="5" max="100" required></label><label>External pixel count<input id="pixels" type="number" min="1" max="8" required></label></div>
 <label class="check"><input id="extra" type="checkbox">Mirror the status light on an external WS2812B strip</label>
 <p>Hold Volume − for 1.5 seconds to cycle through Mood, Status and Off. For external pixels use a 74AHCT125 buffer and a 330 Ω series resistor. See the setup guide before wiring.</p>
@@ -240,7 +250,7 @@
 </div>
 </article>
 __GUIDE__
-<footer><span>PiP Studio · v1.5 Beta 2</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v1.5 Beta 3</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

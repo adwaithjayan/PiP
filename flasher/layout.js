@@ -25,6 +25,7 @@ const intros={
  hardware:'Review the wiring before saving a new layout.',
  diagnostics:'Check connected components and calibrate their response.',
  petPage:'Set how PiP responds to touch, movement and time alone.',
+ aiPage:'Prepare XiaoZhi settings privately, then review and save them in your account.',
  assistant:'Give your assistant a name and teach a personal wake phrase.',
  lighting:'Configure the onboard light and an optional external strip.',
  alarmPage:'Choose a time, repeat days and sound for each alarm.',
@@ -52,7 +53,7 @@ function tab(id) {
   $('guide').hidden=id==='start';
   $('form').hidden=!$('form').contains($(id));
   $('requirement').textContent='Connect a running PiP via USB to read settings. Use v1.5 Beta 1 to stream your own music.';
-  $('deviceNote').hidden=['installPage','start','help'].includes(id)||!!device;
+  $('deviceNote').hidden=['installPage','start','help','aiPage'].includes(id)||!!device;
   if(device && !device.schema && id==='diagnostics') {
     $('requirement').textContent='Install v1.2 Beta 2 or later to use live readings and hardware checks.';
     $('deviceNote').hidden=false;

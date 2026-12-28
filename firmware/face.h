@@ -125,6 +125,17 @@ public:
             y = v;
         }
     }
+    void Hug(int64_t elapsed) {
+        // Three pairs of rising, pulsing hearts frame the regular love pose.
+        for (int k = 0; k < 3; k++) {
+            int t = int((elapsed + 430 * k) % 1300);
+            for (int side : {-1, 1}) {
+                int x = 64 + side * (48 + k * 4 + (t / 170) % 3);
+                int y = 59 - 52 * t / 1300;
+                Heart(x, y, 2 + (t / 215) % 2);
+            }
+        }
+    }
     void Face(const Pose& pose, int64_t ms) {
         Reset();
         auto m = pose.mood;

@@ -12,6 +12,7 @@
 #include "button.h"
 #include "codecs/no_audio_codec.h"
 #include "display/display.h"
+#include "mcp_server.h"
 #include "media.h"
 #include "peripherals.h"
 #include "pixels.h"
@@ -24,11 +25,13 @@
 extern std::atomic<int> g_kendev_audio_peak;
 
 namespace pip {
+extern "C" bool pip_manual_talk() { return MicMode().manual != 0; }
+extern "C" bool pip_noise_filter() { return MicMode().filter != 0; }
 static Usb* portal = nullptr;
 extern "C" bool pip_mobile(const char* body, char* reply, size_t size) {
     return portal && portal->Mobile(body, reply, size);
 }
-static constexpr char Version[] = "PIP V1.5.0-BETA.2";
+static constexpr char Version[] = "PIP V1.5.0-BETA.3";
 static int64_t Millis() { return esp_timer_get_time() / 1000; }
 
 // Only a small snapshot crosses tasks. No screen writes from audio callbacks.
@@ -74,7 +77,10 @@ public:
     void SetChatMessage(const char* role, const char* content) override {
         if (role && content && *content && std::strcmp(role, "user") == 0) {
             std::lock_guard guard(lock_);
-            auto request = Command(content, Active().name);
+            uint32_t color;
+            auto request = Command(content, Active().name, &color);
+            if (color != Strip::Invalid)
+                SetExternalColor(color);
             if (request != Intent::None)
                 intent.store(request);
             state_.thinking_until = Millis() + 6000;
@@ -105,14 +111,38 @@ private:
 };
 
 class PipCodec final : public NoAudioCodecSimplex {
+    MicFilter filter_;
+    std::vector<int32_t> raw_;
+    int64_t last_read_ = 0;
+    int Read(int16_t* dest, int count) override {
+        if (count <= 0 || count > 4096)
+            return 0;
+        raw_.resize(count);
+        size_t bytes = 0;
+        if (i2s_channel_read(rx_handle_, raw_.data(), count * sizeof(int32_t), &bytes, 200) !=
+                ESP_OK ||
+            bytes != count * sizeof(int32_t))
+            return 0;
+        int64_t now = Millis();
+        if (now - last_read_ > 250)
+            filter_.Reset();
+        last_read_ = now;
+        unsigned clipped = 0;
+        int gain = Active().micGain;
+        bool filter = MicMode().filter;
+        for (int i = 0; i < count; i++)
+            dest[i] = filter_.Process(raw_[i], gain, filter, clipped);
+        readings.samples.fetch_add(count);
+        readings.clipping.fetch_add(clipped);
+        return count;
+    }
+
 public:
     bool InputData(std::vector<int16_t>& data) override {
         if (!AudioCodec::InputData(data))
             return false;
         int peak = 0;
-        const Profile& profile = Active();
-        for (auto& sample : data) {
-            sample = profile.Amplify(sample);
+        for (auto sample : data) {
             peak = std::max(peak, std::abs(int(sample)));
         }
         Readings::Peak(readings.mic, peak);
@@ -141,6 +171,28 @@ public:
           down_(Pin(11), false, 1500, 300),
           pad_(Pin(12), true, 1050, 350),
           brain_(esp_random()) {
+        // Device tools travel over the existing XiaoZhi session. Only the
+        // pet task drives the RMT strip. No account endpoint or token is needed.
+        McpServer::GetInstance().AddTool(
+            "self.external_led.set_color",
+            "Change only the external or case LED strip, keeping the onboard status light. Use a "
+            "#RRGGBB colour or rainbow, pulse, off or follow. Follow restores the status light. "
+            "Only use for an explicit lighting request.",
+            PropertyList({Property("color", kPropertyTypeString)}),
+            [](const PropertyList& args) -> ReturnValue {
+                auto color = args["color"].value<std::string>();
+                if (color.size() > 16)
+                    return std::string("Use #RRGGBB or an effect");
+                for (char& c : color)
+                    if (c >= 'A' && c <= 'Z')
+                        c += 'a' - 'A';
+                auto value = Strip::Parse(color);
+                if (value == Strip::Invalid)
+                    return std::string("Use #RRGGBB or an effect");
+                if (!SetExternalColor(value))
+                    return std::string("Enable the strip in PiP Studio first");
+                return true;
+            });
         bool once = Settings("pip").GetBool("next_pet");
         if (once)
             Settings("pip", true).SetBool("next_pet", false);
@@ -228,6 +280,7 @@ private:
     Page page_ = static_cast<Page>(Config()[Options::StartPage]);
     int64_t face_until_ = 0, scene_until_ = 0;
     Intent lamp_ = Intent::LampAuto;
+    int64_t hug_until_ = 0, listen_until_ = 0;
     bool talk_after_stream_ = false;
     Alarm ringing_{};
     int ring_ = -1;
@@ -280,6 +333,7 @@ private:
     }
     void LightInput(unsigned event) {
         if (event & LightCycle) {
+            externalColor = Strip::Follow;
             lamp_ = Intent::LampAuto;
             lights_.mode = NextMode(lights_.mode);
             Settings("pip", true).SetInt("lights", static_cast<int>(lights_.mode));
@@ -296,6 +350,8 @@ private:
                 return;
             }
             mirror_ = !mirror_;
+            readings.caseReady = mirror_;
+            externalColor = Strip::Follow;
             Settings("pip", true).SetBool("case_led", mirror_);
             display_.ShowNotification(mirror_ ? "CASE LED ON" : "CASE LED OFF", 2000);
         }
@@ -450,8 +506,10 @@ private:
             mic_.Current(now) == Phase::Pet)
             app.Schedule([] { Application::GetInstance().PlaySound(Lang::Sounds::OGG_POPUP); });
         auto intent = display_.intent.exchange(Intent::None);
-        if (intent >= Intent::LampOff && intent <= Intent::LampPulse)
+        if (intent >= Intent::LampOff && intent <= Intent::LampPulse) {
+            externalColor = Strip::Follow;
             lamp_ = intent;
+        }
         if (intent == Intent::Weather || intent == Intent::Clock)
             scene_until_ = now + 20000;
         if (event & OpenWifi)
@@ -553,7 +611,7 @@ private:
         if (event & Forget)
             display_.ShowNotification(voice.Clear() ? "VOICE REMOVED" : "STORAGE ERROR");
         bool matched = false;
-        if (auto msg = voice.Poll(now, idle, matched))
+        if (auto msg = voice.Poll(now, idle && !MicMode().manual, matched))
             display_.ShowNotification(msg, 1200);
         if (matched)
             app.Schedule([] {
@@ -583,8 +641,12 @@ private:
                 card_.Jump(-1);
             event &= ~(Tap | Talk);
         }
-        if (direction && ring_ < 0)
+        if (direction && ring_ < 0 && !voice.Step() && !card_.Playing() &&
+            !usb_.streams.Running()) {
             event |= Cuddle;
+            if (direction == Stroke::Hug)
+                hug_until_ = now + 2600;
+        }
         if (event & (Cuddle | Tap | Shake))
             face_until_ = now + 2800;
     }
@@ -627,7 +689,12 @@ private:
         if (event & Talk) {
             if (online && (s == kDeviceStateIdle || s == kDeviceStateListening ||
                            s == kDeviceStateSpeaking)) {
-                app.ToggleChatState();
+                if (!MicMode().manual)
+                    app.ToggleChatState();
+                else if (s == kDeviceStateListening)
+                    app.StopListening();
+                else
+                    app.StartListening();
             } else if (!online && s != kDeviceStateWifiConfiguring) {
                 event |= Cuddle;
                 if (local_only_)
@@ -636,6 +703,15 @@ private:
                     face_until_ = now + 2200;
             }
         }
+        if (MicMode().manual && s == kDeviceStateListening) {
+            if (!listen_until_)
+                listen_until_ = now + 15000;
+            if (now >= listen_until_) {
+                app.StopListening();
+                listen_until_ = now + 15000;
+            }
+        } else
+            listen_until_ = 0;
         switch (timer_.Update(now, event & Timer)) {
             case Countdown::Change::Started:
                 lights_.alarm_until = 0;
@@ -746,6 +822,8 @@ private:
             frame_.Lost(now);
         } else {
             frame_.Face(pose, now);
+            if (hug_until_ > now && pose.mood == Mood::Love && pose.phase == Phase::Pet)
+                frame_.Hug(now + 2600 - hug_until_);
             const char* label = nullptr;
             char remaining[16]{};
             int seconds = timer_.Seconds(now);
@@ -779,6 +857,8 @@ private:
                 label = remaining;
             } else if (msg.error && !pose.dim)
                 frame_.Signal(109, 26, now, true);
+            if (MicMode().manual && s == kDeviceStateListening)
+                label = "TALK TO SEND";
             if (label && !pose.dim) {
                 frame_.Rect(0, 54, 128, 10, false);
                 frame_.Text(label, 56);
@@ -794,6 +874,7 @@ private:
         onboard_.Start(STATUS_RGB);
         mirror_ = Settings("pip").GetBool("case_led", Config()[Options::Extra]) &&
                   case_led_.Start(Pin(13), Config()[Options::Pixels]);
+        readings.caseReady = mirror_;
         bus_.Init();
         boot_ = Millis();
         int64_t retry = boot_ + 12000;
@@ -886,10 +967,14 @@ private:
                 int ms = int(light_test_ - now);
                 color = ms > 2000 ? Rgb{22, 0, 0} : ms > 1000 ? Rgb{0, 22, 0} : Rgb{0, 0, 22};
             }
-            color = color.Scale(Config()[Options::Brightness]);
-            onboard_.Show(usb_.onboard ? color : Rgb{});
-            if (mirror_)
-                case_led_.Show(color);
+            const int brightness = Config()[Options::Brightness];
+            onboard_.Show(usb_.onboard ? color.Scale(brightness) : Rgb{});
+            if (mirror_) {
+                const bool priority =
+                    ring_ >= 0 || state == kDeviceStateUpgrading || now < light_test_;
+                auto output = priority ? color : Strip::Color(externalColor.load(), color, now);
+                case_led_.Show(output.Scale(brightness));
+            }
             Paint(pose, msg, state, now);
             previous_ = state;
             vTaskDelayUntil(&start, pdMS_TO_TICKS(50));

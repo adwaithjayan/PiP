@@ -465,9 +465,41 @@ for(const id of ['onboardLight','streamAllowed']){
   if(device)state(reply||device);
  };
 }
+let micEditing=false;
+for(const id of ['stripPicker','noiseFilter','listenMode']){
+ $(id).oninput=e=>{e.stopPropagation();if(id!=='stripPicker')micEditing=true;};
+}
+$('saveListening').onclick=async()=>{
+  $('saveListening').disabled=true;
+  const r=await control('micMode',{manual:Number($('listenMode').value),filter:Number($('noiseFilter').value)});
+  $('saveListening').disabled=false;
+  if(r){micEditing=false;state(r);note('Listening settings saved. Restart PiP to apply any changes.');}
+};
+for(const b of document.querySelectorAll('[data-tint]')){
+ b.onclick=()=>control('strip',{color:b.dataset.tint==='custom'?$('stripPicker').value:b.dataset.tint});
+}
+function voiceLights(data){
+  const b3=typeof data?.manual==='boolean';
+  for(const el of document.querySelectorAll('[data-b3]'))el.hidden=!b3;
+  if(!b3){micEditing=false;return;}
+  const live=data.live||{};
+  if(!micEditing){
+    $('listenMode').value=String(+data.manual);
+    $('noiseFilter').value=String(+data.filter);
+  }
+  $('micSaved').textContent=data.micPending?'Restart required.':data.manualActive?'Talk only is active.':'Wake phrases are enabled.';
+  $('clipNote').textContent=!live.samples?'Waiting for microphone samples. Run the offline mic test or speak while listening.':
+    live.clipping?live.clipping+' clipped samples since the last reading. Lower mic gain, save and restart.':
+    live.mic<450?'Quiet input. Check the mic opening and test normal speech.':'No clipping in this reading. Check the mic recording for noise.';
+  for(const b of document.querySelectorAll('[data-tint]'))b.disabled=!live.external;
+  $('stripStatus').textContent=!live.external?'Enable the external strip below, save and restart first.':
+    live.strip===0x1000000?'Following status':live.strip===0x1000001?'Rainbow':live.strip===0x1000002?'Pulse':
+    !live.strip?'Off':'Colour #'+live.strip.toString(16).padStart(6,'0').toUpperCase();
+}
 function state(data){
   const first=!device;
   device=data;
+  voiceLights(data);
   const b2=typeof data?.onboard==='boolean';
   for(const el of document.querySelectorAll('[data-b2]'))el.hidden=!b2;
   if(!data){$('networkKey').value=$('networkName').value=$('networkResult').textContent='';allowRX(false);}
@@ -485,6 +517,7 @@ function state(data){
   if(b2&&data.step){
     $('wakeInfo').textContent='Sample '+data.step+' of 3 · '+(data.frames>=0?'Recording '+Math.round(data.frames/210*100)+'%':data.takeNote||'Tap to record');
   }else if(b2&&data.takeNote==='TRAINING STOPPED')$('wakeInfo').textContent='Training stopped. Wait for idle and choose Teach again.';
+  if(data?.manualActive)$('wakeInfo').textContent='Talk only is active. Enable wake phrases in Hardware and restart before teaching.';
   $('wakeLabel').textContent='Hey '+(data?.profile?.name||(legacy?'Lumi':'PiP'));
   metrics('metrics',{'Wi-Fi':live.rssi!=null?live.rssi+' dBm':data?.local?'Offline':null,'Internal RAM free':memory(live.heap),'PSRAM free':memory(live.psram),'Volume':live.volume!=null?live.volume+'%':null,'RGB mode':['Mood','Status','Off'][live.light],'Personal phrase':data?(data.trained?'Saved':'Unset'):null});
   metrics('inputs',{'OLED':live.oled?'0x'+live.oled.toString(16).toUpperCase():data?.live?'No response':null,'MPU6050':data?.live?(live.imu?'Detected':'No response'):null,'Touch since last poll':['Idle','Pad A','Pad B','Both pads'][live.touch]});
@@ -504,7 +537,7 @@ function state(data){
       (cmd==='setup'&&(data.local||!data.ready||data.step||live.busy||dirty||data.pending))||
       (cmd==='record'&&(!data.step||data.frames>=0))||
       (cmd==='cancelTeach'&&!data.step)||
-      (cmd==='train'&&([1,2].includes(data.stream?.state)||!data.ready||data.step||data.pending))||
+      (cmd==='train'&&(data.manualActive||[1,2].includes(data.stream?.state)||!data.ready||data.step||data.pending))||
       (cmd==='pet'&&(data.local||data.pending||dirty||songDirty()||alarmDirty()||audioDirty))||
       (['mic','speaker'].includes(cmd)&&(!data.local||live.busy))||
       (card&&(!data.local||!(legacy?data.config[21]:live.sd)||(!stop&&(live.busy||data.pending))));
@@ -682,4 +715,4 @@ for(const btn of document.querySelectorAll('[data-cmd]')){
   };
 }
 window.addEventListener('beforeunload',e=>{if(dirty||songDirty()||alarmDirty()||audioDirty||saving){e.preventDefault();e.returnValue=true;}});
-setupNavigation();loadLayout(defaults);state(null);connected();tab('installPage');
+setupNavigation();loadLayout(defaults);state(null);connected();tab(new URLSearchParams(location.search).get('view')==='ai'?'aiPage':'installPage');

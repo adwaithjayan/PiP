@@ -76,6 +76,12 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
           if(d.cmd==='train')features.step=1;
           if(d.cmd==='record')features.frames=42;
           if(d.cmd==='cancelTeach'){features.step=0;features.frames=-1;}
+          if(window.beta3){
+            data.version='1.5.0-beta.3';
+            if(d.cmd==='micMode')Object.assign(features,{manual:!!d.manual,filter:!!d.filter,micPending:true});
+            Object.assign(data,{manual:false,filter:true,manualActive:false});
+            Object.assign(data.live,{samples:320,clipping:4,external:true,strip:0x1000000});
+          }
           Object.assign(data,features);
         }
         data.local=!onlineMode;data.ready=onlineMode;
@@ -313,6 +319,29 @@ def check(page):
     print("PASS responsive navigation")
 
 
+def beta3(page):
+    page.goto("https://pip.test/")
+    page.evaluate("beta2=true;window.beta3=true")
+    page.click("#configConnect")
+    page.wait_for_selector("#dashboard")
+    page.click('nav [data-id="hardware"]')
+    assert page.input_value('#noiseFilter')=='1'
+    page.select_option('#listenMode','1')
+    page.select_option('#noiseFilter','0')
+    page.click('#saveListening')
+    page.wait_for_function("sent.some(d=>d.cmd==='micMode'&&d.manual===1&&d.filter===0)")
+    page.wait_for_function("document.getElementById('micSaved').textContent.includes('Restart')")
+    page.click('nav [data-id="diagnostics"]')
+    assert '4 clipped' in page.inner_text('#clipNote')
+    page.click('nav [data-id="lighting"]')
+    page.fill('#stripPicker','#aa33bb')
+    page.click('[data-tint=custom]')
+    page.wait_for_function("sent.some(d=>d.cmd==='strip'&&d.color==='#aa33bb')")
+    page.click('[data-tint=follow]')
+    page.wait_for_function("sent.some(d=>d.cmd==='strip'&&d.color==='follow')")
+    print('PASS listening settings, clipping and external-only colour requests')
+
+
 def beta2(page):
     page.goto("https://pip.test/")
     page.evaluate("beta2=true")
@@ -369,7 +398,7 @@ def mobile(page):
     root=SITE.parents[2]/'firmware/portal/wifi_configuration.html'
     cfg=dict(schema=2,config=list(range(1,19))+[1,100,0,0,0,0,0,0,0,0],
              profile=dict(name='PiP',contrast=127,nap=90,volumeLimit=80,effects=1),
-             onboard=True,streaming=False,pending=False)
+             onboard=True,streaming=False,pending=False,manual=False,filter=True)
     sent=[]
     def handle(r):
         if r.request.url==url:
@@ -387,12 +416,21 @@ def mobile(page):
     page.goto(url)
     page.click('#phone summary')
     page.fill('#nick','Lumi')
+    page.check('#manual')
+    page.fill('#micGain','80')
+    page.click('details:has(#tint) summary')
+    page.fill('#tint','#1155bb')
+    page.click('#tintApply')
+    page.wait_for_function("document.querySelector('#lampNote').textContent.includes('updated')")
+    assert sent[-1]==dict(cmd='strip', color='#1155bb')
     page.check('#streams')
     page.fill('#zone','330')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.click('#prefs button')
     page.wait_for_function('document.querySelector("#result").textContent.startsWith("Saved.")')
     assert sent[-1]['streaming']==1 and cfg['profile']['name']=='Lumi' and cfg['config'][23]==330
+    assert cfg['profile']['micGain']==80
+    assert any(x['cmd']=='micMode' and x['manual']==1 and x['filter']==1 for x in sent)
     assert cfg['config'][:18]==list(range(1,19))
     print("PASS phone portal profile, pin preservation and playback switches")
 
@@ -406,6 +444,7 @@ if __name__ == "__main__":
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("https://pip.test/**",lambda r:r.fulfill(path=SITE, content_type="text/html"))
         page.add_init_script(USB)
+        beta3(page)
         beta2(page)
         check(page)
         mobile(page)
