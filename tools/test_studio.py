@@ -82,6 +82,10 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
             Object.assign(data,{manual:false,filter:true,manualActive:false});
             Object.assign(data.live,{samples:320,clipping:4,external:true,strip:0x1000000});
           }
+          if(window.beta4){
+            data.version='1.5.0-beta.4';
+            Object.assign(data.alarms,{once:450,timer:600});
+          }
           Object.assign(data,features);
         }
         data.local=!onlineMode;data.ready=onlineMode;
@@ -319,6 +323,65 @@ def check(page):
     print("PASS responsive navigation")
 
 
+def beta4(page):
+    import json
+    page.goto('https://pip.test/?view=ai')
+    assert page.is_visible('#installPage') and not page.locator('#aiPage,[data-go=aiPage]').count()
+    assert 'AI settings' not in page.inner_text('nav')
+    page.goto('https://pip.test/?view=music')
+    assert page.is_visible('#playlistEditor') and page.is_hidden('#deviceNote')
+    page.set_viewport_size({'width':320,'height':800})
+    page.click('#hostHelp summary')
+    page.fill('#hostProject','https://exampleproject.supabase.co')
+    page.set_input_files('#hostFiles',[
+        dict(name='morning rain.mp3',mimeType='audio/mpeg',buffer=b''),
+        dict(name='test.wav',mimeType='audio/wav',buffer=b'')])
+    base='https://exampleproject.supabase.co/storage/v1/object/public/pip-music/'
+    assert page.input_value('#draft-url-0')==base+'morning%20rain.mp3'
+    assert page.input_value('#draft-title-1')=='test'
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    assert not page.evaluate('sent.length')
+    for url in ['https://open.spotify.com/track/123','https://youtu.be/example',
+                'http://audio.example/test.wav','https://x:y@audio.example/test.wav']:
+        page.fill('#draft-url-1',url)
+        page.click('#exportPlaylist')
+        assert page.locator('#playlistResult.error').count()
+    page.fill('#draft-url-1',base+'test.wav')
+    with page.expect_download() as transfer:
+        page.click('#exportPlaylist')
+    file=transfer.value.path()
+    assert len(json.loads(file.read_text())['tracks'])==2
+    page.reload()
+    assert not page.input_value('#draft-url-0')
+    page.set_input_files('#playlistFile',file)
+    page.wait_for_function("document.getElementById('draft-title-1').value==='test'")
+    assert page.is_disabled('#writePlaylist')
+    page.set_viewport_size({'width':1350,'height':900})
+    page.evaluate("beta2=true;window.beta3=true;window.beta4=true;musicState.titles[1]='old';musicState.titles[4]='keep'")
+    page.click('#configConnect')
+    page.wait_for_selector('#writePlaylist:enabled')
+    page.once('dialog',lambda d:d.dismiss())
+    page.click('#writePlaylist')
+    assert not page.evaluate("sent.some(x=>x.cmd==='streamSave')")
+    page.once('dialog',lambda d:d.accept())
+    page.click('#writePlaylist')
+    page.wait_for_function("document.getElementById('playlistResult').textContent.includes('Saved 2')")
+    assert page.evaluate("sent.filter(x=>x.cmd==='streamSave').map(x=>x.slot)")==[0,1]
+    assert page.evaluate("musicState.titles[4]")== 'keep'
+    page.click('nav [data-id="alarmPage"]')
+    assert '07:30' in page.inner_text('#voiceDue') and '10:00' in page.inner_text('#voiceDue')
+    page.click('nav [data-id="dashboard"]')
+    assert 'Custom wake phrase' in page.inner_text('#metrics')
+    assert 'Not trained' in page.inner_text('#metrics')
+    page.evaluate("features.trained=true")
+    page.wait_for_function("document.querySelector('#metrics').textContent.includes('Trained')")
+    page.evaluate('features.manualActive=true')
+    page.wait_for_function("document.querySelector('#metrics').textContent.includes('Paused')")
+    page.click('#configDisconnect')
+    page.wait_for_selector('#configConnect')
+    print('PASS removed account editor, wake status, voice schedule, free-host links, mobile playlist drafts and selective USB transfer')
+
+
 def beta3(page):
     page.goto("https://pip.test/")
     page.evaluate("beta2=true;window.beta3=true")
@@ -444,6 +507,7 @@ if __name__ == "__main__":
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("https://pip.test/**",lambda r:r.fulfill(path=SITE, content_type="text/html"))
         page.add_init_script(USB)
+        beta4(page)
         beta3(page)
         beta2(page)
         check(page)

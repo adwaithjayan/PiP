@@ -301,6 +301,12 @@ for(let slot=0;slot<3;slot++){
 for(const cmd of ['dismiss','snooze','cancelSnooze'])$(cmd).onclick=()=>control(cmd);
 function alarmState(data,first){
   const a=data?.alarms;
+  $('voiceSchedule').hidden=!Number.isInteger(a?.once);
+  if(Number.isInteger(a?.once)){
+    const alarm=a.once<0?'No upcoming voice alarm':'Next voice alarm at '+hhmm(a.once);
+    const countdown=a.timer>0?'Timer '+Math.floor(a.timer/60)+':'+String(a.timer%60).padStart(2,'0'):'No timer running';
+    $('voiceDue').textContent=alarm+' · '+countdown;
+  }
   $('alarmNeeded').hidden=!!a;$('alarms').hidden=!a;
   $('alarmAlert').hidden=!a||(a.ring<0&&a.snoozed<0);
   if(!a){edits.forEach(e=>e.dirty=false);return;}
@@ -314,8 +320,8 @@ function alarmState(data,first){
   $('alarmAlert').classList.toggle('ringing',ringing);
   $('dismiss').hidden=$('snooze').hidden=!ringing;
   $('cancelSnooze').hidden=ringing;
-  $('alarmStatus').textContent=ringing?'Alarm '+(a.ring+1)+' is ringing':
-    a.snoozed>=0?'Alarm '+(a.snoozed+1)+' snoozed · '+Math.floor(a.remaining/60)+':'+String(a.remaining%60).padStart(2,'0'):'';
+  $('alarmStatus').textContent=ringing?(a.ring===3?'Voice alarm':'Alarm '+(a.ring+1))+' is ringing':
+    a.snoozed>=0?(a.snoozed===3?'Voice alarm':'Alarm '+(a.snoozed+1))+' snoozed · '+Math.floor(a.remaining/60)+':'+String(a.remaining%60).padStart(2,'0'):'';
   edits.forEach(e=>e.refresh(first));
 }
 // The browser sends direct links only in the explicit USB save command.
@@ -379,6 +385,7 @@ function streamList(s){
 }
 function streamState(data,first){
   const s=data?.stream;
+  playlistPanel.refresh(data,first);
   $('streamNeeded').hidden=!!s;$('streamControls').hidden=!s;
   if(!s){
     $('songEditor').reset();$('streamTracks').replaceChildren();$('streamSlot').replaceChildren();
@@ -407,24 +414,20 @@ function streamState(data,first){
     row.setAttribute('aria-current',String(here));
     row.children[2].disabled=!available||here;
     row.children[2].textContent=here?(s.paused?'Paused':'Playing'):'Play';
-    row.children[3].disabled=active||streamSaving;
+    row.children[3].disabled=active||streamSaving||playlistPanel.busy;
   }
-  $('storeTrack').disabled=active||streamSaving;
+  $('storeTrack').disabled=active||streamSaving||playlistPanel.busy;
 }
 $('streamPlayPause').onclick=()=>[1,2].includes(device.stream.state)?control('streamPause'):control('streamPlay',{slot:6});
 for(const cmd of ['streamPrev','streamNext','streamStop'])$(cmd).onclick=()=>control(cmd);
 $('songEditor').onsubmit=async e=>{
   e.preventDefault();
-  if(!device?.stream||streamSaving)return;
+  if(!device?.stream||streamSaving||playlistPanel.busy)return;
   const title=$('streamName').value.trim(),url=$('streamURL').value.trim();
   const slot=Number($('streamSlot').value),old=device.stream.titles[slot];
   const message=$('songResult');
-  if(!title||title.length>36||/[^ -~]|[\[\]{}"\\]/.test(title)){
-    message.textContent='Use a short English title without quotes, brackets or backslashes.';return;
-  }
-  if(!/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z0-9-]+\/.+/.test(url)||url.length>384||/[^!-~]|[\[\]{}"\\#<>]/.test(url)){
-    message.textContent='Use a direct HTTPS file link without credentials, a port or a fragment.';return;
-  }
+  const issue=trackProblem(title,url);
+  if(issue){message.textContent=issue;return;}
   if(old&&!confirm('Replace “'+old+'” in slot '+(slot+1)+'?'))return;
   streamSaving=true;message.textContent='Saving over USB…';
   for(const el of $('songEditor').elements)el.disabled=true;
@@ -513,13 +516,18 @@ function state(data){
   const space=v=>v>=0?v+' MiB':null;
   const mode=data?.local?'Pet only':data?.ready?'Online and idle':'Connecting or busy';
   $('deviceInfo').textContent=data?'PiP '+data.version+' · '+mode:'Awaiting a USB connection';
-  $('wakeInfo').textContent=data?(data.step?'Say your phrase · '+data.step+' of 3':data.trained?'Personal phrase saved':'Hi ESP only'):'Connect PiP to check training status.';
+  $('wakeInfo').textContent=data?(data.step?'Say your phrase · '+data.step+' of 3':data.trained?'Custom wake phrase trained':'Hi ESP only'):'Connect PiP to check training status.';
   if(b2&&data.step){
     $('wakeInfo').textContent='Sample '+data.step+' of 3 · '+(data.frames>=0?'Recording '+Math.round(data.frames/210*100)+'%':data.takeNote||'Tap to record');
   }else if(b2&&data.takeNote==='TRAINING STOPPED')$('wakeInfo').textContent='Training stopped. Wait for idle and choose Teach again.';
   if(data?.manualActive)$('wakeInfo').textContent='Talk only is active. Enable wake phrases in Hardware and restart before teaching.';
   $('wakeLabel').textContent='Hey '+(data?.profile?.name||(legacy?'Lumi':'PiP'));
-  metrics('metrics',{'Wi-Fi':live.rssi!=null?live.rssi+' dBm':data?.local?'Offline':null,'Internal RAM free':memory(live.heap),'PSRAM free':memory(live.psram),'Volume':live.volume!=null?live.volume+'%':null,'RGB mode':['Mood','Status','Off'][live.light],'Personal phrase':data?(data.trained?'Saved':'Unset'):null});
+  $('wakeHint').hidden=!data;
+  $('wakeHint').textContent=data?.manualActive?'Talk only is active. Both wake phrases are paused until you change Listening in Hardware and restart.':
+    data?.step?'Training in progress. Use Assistant to finish recording.':
+    data?.trained?'PiP has a trained wake phrase. If you change the nickname, teach the new phrase again.':
+    'To wake PiP with “'+$('wakeLabel').textContent+'”, teach it three samples in Assistant. The nickname alone does not train it.';
+  metrics('metrics',{'Wi-Fi':live.rssi!=null?live.rssi+' dBm':data?.local?'Offline':null,'Internal RAM free':memory(live.heap),'PSRAM free':memory(live.psram),'Volume':live.volume!=null?live.volume+'%':null,'RGB mode':['Mood','Status','Off'][live.light],'Custom wake phrase':data?(data.step?'Training':data.manualActive?'Paused':data.trained?'Trained':'Not trained'):null});
   metrics('inputs',{'OLED':live.oled?'0x'+live.oled.toString(16).toUpperCase():data?.live?'No response':null,'MPU6050':data?.live?(live.imu?'Detected':'No response'):null,'Touch since last poll':['Idle','Pad A','Pad B','Both pads'][live.touch]});
   metrics('cardInfo',{'Card':data?.live?(live.sd?cardStates[live.card]:'Disabled'):null,'Capacity':space(live.total),'Free space':space(live.free)});
   $('micLevel').value=live.mic>=0?live.mic:0;
@@ -714,5 +722,5 @@ for(const btn of document.querySelectorAll('[data-cmd]')){
     }catch(e){note(e.message,true);}
   };
 }
-window.addEventListener('beforeunload',e=>{if(dirty||songDirty()||alarmDirty()||audioDirty||saving){e.preventDefault();e.returnValue=true;}});
-setupNavigation();loadLayout(defaults);state(null);connected();tab(new URLSearchParams(location.search).get('view')==='ai'?'aiPage':'installPage');
+window.addEventListener('beforeunload',e=>{if(dirty||songDirty()||playlistPanel.unsaved||alarmDirty()||audioDirty||saving){e.preventDefault();e.returnValue=true;}});
+setupNavigation();loadLayout(defaults);state(null);connected();tab(new URLSearchParams(location.search).get('view')==='music'?'musicPage':'installPage');

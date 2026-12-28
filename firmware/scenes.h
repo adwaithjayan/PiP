@@ -54,6 +54,16 @@ class Scenes {
     }
 
 public:
+    static void Schedule(Frame& f, int64_t ms, const char* text) {
+        // A moving clock face with a separate line for the confirmed result.
+        f.Disk(64, 21, 17);
+        f.Disk(64, 21, 15, false);
+        for (int k = 0; k < 4; ++k)
+            f.Disk(64 + 2 * Wave(k * 4), 21 - 2 * Wave(4 + k * 4), 1);
+        f.Stroke(64, 21, 58, 16, 1);
+        f.Stroke(64, 21, 64 + 2 * Wave(ms / 120), 21 - 2 * Wave(ms / 120 + 4), 1);
+        f.Text(text, 49);
+    }
     // Negative codes distinguish missing setup, offline, loading and failed requests.
     enum { Disabled = -4, Offline = -3, Loading = -2, Missing = -1 };
     static void Weather(Frame& f, int64_t ms, int code, int temp, bool day) {
@@ -176,7 +186,10 @@ public:
             f.Text("DONE", 25, 2, 95);
             f.Text("TIME IS UP!", 54);
         } else {
-            snprintf(value, sizeof(value), "ALARM %d", slot + 1);
+            if (slot == 3)
+                snprintf(value, sizeof(value), "VOICE");
+            else
+                snprintf(value, sizeof(value), "ALARM %d", slot + 1);
             f.Text(value, 10, 1, 95);
             if (minute < 0)
                 snprintf(value, sizeof(value), "--:--");

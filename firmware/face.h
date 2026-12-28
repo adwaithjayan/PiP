@@ -97,6 +97,12 @@ public:
             Stroke(cx - 13, base - 20, cx + 12, base + 2, 1);
         }
     }
+    void Connecting(int64_t ms) {
+        Reset();
+        Signal(64, 34, ms, false);
+        for (int i = 0; i < 3; ++i)
+            Disk(54 + i * 10, 50, (ms / 200) % 3 == i ? 3 : 1);
+    }
     void Lost(int64_t ms) {
         Reset();
         int shift = int((ms / 180) % 6);

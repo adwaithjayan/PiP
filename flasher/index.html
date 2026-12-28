@@ -20,7 +20,6 @@
 <small>CUSTOMIZE</small>
 <button data-id="petPage" data-icon="heart">Pet &amp; touch</button>
 <button data-id="assistant" data-icon="mic">Assistant</button>
-<button data-id="aiPage" data-icon="code">AI settings</button>
 <button data-id="lighting" data-icon="bulb">Lighting</button>
 <button data-id="clockPage" data-icon="clock">Clock &amp; weather</button>
 <button data-id="alarmPage" data-icon="bell">Alarms</button>
@@ -75,13 +74,13 @@
 <div id="releaseList"></div></section>
 <details><summary>Verify the selected image</summary><p>PiP Studio checks every image against its release checksum before flashing. The website uses copies downloaded from GitHub Releases. The merged firmware starts at 0x0.</p><a id="binLink">Download .bin</a><p>SHA-256</p><code id="checksum"></code></details>
 </article>
-<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.5 Beta 1 to stream your own music.</span> <button class="text" data-go="installPage">View firmware</button></div>
-__AI__
+<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.5 or later to stream your own music.</span> <button class="text" data-go="installPage">View firmware</button></div>
 <article id="dashboard" hidden>
-<section><h2>Device status</h2><p id="deviceInfo">Awaiting a USB connection</p><div id="metrics" class="metrics"></div></section>
+<section><h2>Device status</h2><p id="deviceInfo">Awaiting a USB connection</p><div id="metrics" class="metrics"></div>
+<p id="wakeHint" hidden></p><button class="text" data-go="assistant">Manage wake phrase</button></section>
 <section><h2>Quick controls</h2>
 <div class="actions"><button data-cmd="face">Show face</button><button data-cmd="clock">Show clock</button><button data-cmd="weather">Show weather</button><button data-cmd="pet">Restart offline</button></div>
-<p>Pet mode skips Wi-Fi and voice chat. In Beta 2, hold Talk for just over two seconds while idle to go online.</p>
+<p>Pet mode skips Wi-Fi and voice chat. From v1.5 Beta 2, hold Talk for just over two seconds while idle to go online.</p>
 <div class="actions" data-b2 hidden><button data-cmd="online">Go online</button><button data-cmd="setup">Open phone setup</button></div></section>
 <section data-b2 hidden><h2>Change Wi-Fi</h2>
 <p>Save a preferred 2.4 GHz network over USB. PiP tries it on the next normal restart. A wrong password can replace the saved one. No connection test runs here.</p>
@@ -133,10 +132,9 @@ __AI__
 <article id="assistant" hidden>
 <section data-v2><h2>Assistant nickname</h2><div class="fields"><label>Nickname<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label><label>Wake matching threshold<input type="number" id="wake"></label></div>
 <p>Use 1–16 English letters and single spaces. The clock and wake label use the nickname. Higher thresholds allow looser matches. Save and restart before retraining.</p></section>
-<section><h2>Personal wake phrase</h2><p id="wakeInfo" aria-live="polite">Read your PiP to check training status.</p>
-<p>Pair PiP, wait for idle and press Teach. Say <strong id="wakeLabel">Hey PiP</strong> three times with pauses. In Beta 2, tap Touch A or Record sample before each take and speak when REC appears. Voice features stay on the device. This experimental detector can miss speech or wake by mistake. “Hi ESP” remains available.</p>
+<section><h2>Custom wake phrase</h2><p id="wakeInfo" aria-live="polite">Read your PiP to check training status.</p>
+<p>Pair PiP, wait for idle and press Teach. Say <strong id="wakeLabel">Hey PiP</strong> three times with pauses. From v1.5 Beta 2, tap Touch A or Record sample before each take and speak when REC appears. Voice features stay on the device. This experimental detector can miss speech or wake by mistake. “Hi ESP” remains available.</p>
 <div class="actions"><button data-cmd="train">Teach</button><button data-b2 hidden data-cmd="record">Record sample</button><button data-b2 hidden data-cmd="cancelTeach">Cancel training</button><button data-cmd="forget">Forget phrase</button></div></section>
-<section><h2>Online assistant</h2><div class="actions"><button type="button" data-go="aiPage">Open AI settings</button></div><p>PiP sends voice chat and the wake label to XiaoZhi. Manage the cloud persona, language, voice and music service in <a href="https://xiaozhi.me/" target="_blank" rel="noopener">XiaoZhi</a>. With v1.5 you can route “play music” to your own tracks under My music. Changing a nickname leaves the cloud settings alone.</p></section>
 </article>
 <article id="lighting" hidden>
 <section data-b2 hidden><h2>Onboard light</h2><label class="check"><input type="checkbox" id="onboardLight">Enable onboard RGB</label><p>Applies immediately. Control the external strip separately below. Try “Red lights”, “Pulse lights” or “Automatic lights” while online.</p></section>
@@ -193,6 +191,9 @@ __AI__
 <div class="row"><div><small>LOCAL TIME ON PIP</small><strong id="deviceTime"></strong></div>
 <div class="actions"><button data-cmd="sync">Sync time now</button><button data-go="clockPage">Change UTC offset</button></div></div>
 <p id="timeNote"></p><p id="alarmMode"></p>
+<div id="voiceSchedule" hidden><h3>One-time voice alarm &amp; timer</h3>
+<p id="voiceDue"></p>
+<p>When online, try “Set an alarm for 7:30 AM” or “Set a timer for ten minutes”. Check the confirmation on PiP. Use “Cancel voice alarm” or “Cancel timer” before replacing one. Your three weekly alarms stay separate.</p></div>
 </section>
 <div id="slots"></div>
 <section><h2>Alarm sounds and controls</h2>
@@ -215,7 +216,28 @@ __AI__
 </template>
 <article id="musicPage" hidden>
 <section data-b2 hidden><h2>Wi-Fi playback</h2><label class="check"><input type="checkbox" id="streamAllowed">Allow personal Wi-Fi playback</label><p>Off by default. This applies immediately and keeps your playlist. XiaoZhi controls its own music service. Double-tap Touch A during streaming to stop and talk.</p></section>
-<section id="streamNeeded"><h2>Personal music</h2><p>Connect a PiP running v1.5 Beta 1 to save your own tracks and stream them over Wi-Fi. You can still use MicroSD in pet-only mode.</p><button data-go="installPage">Choose firmware</button></section>
+<details id="playlistEditor" open>
+<summary>Build a playlist</summary>
+<p>Enter direct HTTPS links for MP3 or 16-bit PCM WAV audio you can stream. Spotify and YouTube links open a player, so PiP cannot use them.</p>
+<fieldset id="draftFields">
+<details id="hostHelp"><summary>Create links with free file hosting</summary>
+<ol>
+<li>Use files you have permission to share publicly. Anyone with the URL can download them. Keep private recordings and commercial songs off public storage.</li>
+<li>In the <a href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer">Supabase dashboard</a>, create a free project. Under Storage, create a public bucket named <strong>pip-music</strong>. Upload your files to its top level. Use simple filenames like <b>rain.mp3</b>. <a href="https://supabase.com/pricing" target="_blank" rel="noopener noreferrer">Free storage and transfer limits</a> apply.</li>
+<li>Paste your project reference or project URL below. Select the same files from your device to build the links in order. Studio only reads their names. You can also paste each file’s public URL directly into the list.</li>
+</ol>
+<label>Supabase project reference or URL<input id="hostProject" type="text" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="128" placeholder="https://your-project.supabase.co"></label>
+<div class="actions"><button id="chooseAudio">Select filenames</button><input id="hostFiles" type="file" multiple accept=".mp3,.wav" hidden></div>
+<p id="hostNote" role="status">Upload the files in Supabase first. No keys or passwords are needed here.</p>
+</details>
+<div id="draftRows"></div>
+<div class="actions"><button id="exportPlaylist">Download playlist</button><button id="importPlaylist">Open playlist</button><input id="playlistFile" type="file" accept=".json,application/json" hidden><button id="clearPlaylist" class="text">Clear draft</button></div>
+<p>Drafts stay in this tab until you download a JSON file. The file contains your links. Keep it private. Leave blank slots to keep the tracks already on PiP.</p>
+<div class="actions"><button id="writePlaylist" class="primary" disabled>Save filled slots to PiP</button><span id="draftCount"></span></div>
+</fieldset>
+<p id="playlistResult" role="status"></p>
+</details>
+<section id="streamNeeded"><h2>Play on PiP</h2><p>Connect a board running v1.5 or later by USB in desktop Chrome or Edge. Your draft stays open when you connect. Enable Wi-Fi playback and try “Play track two”.</p><button data-go="installPage">Choose firmware</button></section>
 <div id="streamControls" hidden>
 <section>
 <div class="row"><h2>My playlist</h2><span id="songCount"></span></div>
@@ -250,7 +272,7 @@ __AI__
 </div>
 </article>
 __GUIDE__
-<footer><span>PiP Studio · v1.5 Beta 3</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v1.5 Beta 4</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

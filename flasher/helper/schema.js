@@ -1,4 +1,4 @@
-// The same allowlist is bundled into Studio and the optional offline helper.
+// Allowlist for legacy Beta 3 files in the standalone helper.
 const cloudDraft = (() => {
   const toggle = ['On', 'Off'];
   const speed = ['Slow', 'Standard', 'Fast'];

@@ -1,4 +1,4 @@
-"""Test the bundled draft editor and helper against isolated, synthetic controls."""
+"""Test the standalone Beta 3 form helper against isolated, synthetic controls."""
 import json
 from pathlib import Path
 import shutil
@@ -29,45 +29,6 @@ FIXTURE = """
   <button onclick="window.removed=true">Delete</button>
   <input type="password" value="untouched">
 </div>"""
-
-
-def editor(page):
-    page.route('https://pip.test/**',lambda r:r.fulfill(path=ROOT/'out/index.html',content_type='text/html'))
-    page.goto('https://pip.test/?view=ai')
-    page.wait_for_selector('#aiPage')
-    assert page.is_hidden('#deviceNote') and page.is_disabled('#aiExport')
-    page.fill('#ai-language','English')
-    page.fill('#ai-voice','Test voice')
-    page.click('#aiStarter')
-    page.fill('#ai-introduction','Verify unclear commands.')
-    page.select_option('#ai-recognition','Fast')
-    page.select_option('#ai-reply','Slow')
-    page.select_option('#ai-pitch','Standard')
-    for tab in ['role','model','speaker','extensions']:
-        page.click(f'[data-ai-tab={tab}]')
-        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    page.click('[data-ai-tab=model]')
-    page.fill('#ai-model','Test model')
-    page.select_option('#ai-memory','On')
-    page.click('[data-ai-tab=speaker]')
-    page.select_option('#ai-speaker','On')
-    page.click('[data-ai-tab=extensions]')
-    page.select_option('#ai-music','Off')
-    with page.expect_download() as transfer:
-        page.click('#aiExport')
-    path = transfer.value.path()
-    draft = json.loads(path.read_text())
-    assert len(draft['values'])==11 and draft['values']['music']=='Off'
-    assert not page.evaluate("JSON.stringify(localStorage).includes('Verify unclear')")
-    page.reload()
-    assert not page.input_value('#ai-introduction')
-    page.set_input_files('#aiFile',path)
-    page.wait_for_function("document.getElementById('ai-voice').value==='Test voice'")
-    page.set_input_files('#aiFile',dict(name='invalid.json',mimeType='application/json',
-        buffer=b'{"format":"pip-xiaozhi-v1","values":{"token":"reject"}}'))
-    page.wait_for_function("document.getElementById('aiFeedback').textContent.includes('Unsupported')")
-    print('PASS mobile AI settings, export, import, allowlist, no persistent draft')
-    return draft
 
 
 def helper(page,draft):
@@ -130,7 +91,9 @@ if __name__ == '__main__':
         page = browser.new_page(viewport={'width':360,'height':800})
         errors = []
         page.on('pageerror',lambda err:errors.append(str(err)))
-        draft = editor(page)
+        draft = dict(format='pip-xiaozhi-v1',values=dict(language='English',voice='Test voice',
+            customize='On',introduction='Verify unclear commands.',recognition='Fast',
+            reply='Slow',pitch='Standard',model='Test model',memory='On',speaker='On',music='Off'))
         helper(page,draft)
         popup(page,draft)
         assert not errors, errors

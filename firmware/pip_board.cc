@@ -31,7 +31,7 @@ static Usb* portal = nullptr;
 extern "C" bool pip_mobile(const char* body, char* reply, size_t size) {
     return portal && portal->Mobile(body, reply, size);
 }
-static constexpr char Version[] = "PIP V1.5.0-BETA.3";
+static constexpr char Version[] = "PIP V1.5.0-BETA.4";
 static int64_t Millis() { return esp_timer_get_time() / 1000; }
 
 // Only a small snapshot crosses tasks. No screen writes from audio callbacks.
@@ -39,6 +39,8 @@ struct Message {
     Mood mood = Mood::Calm;
     char code[11]{};
     char hint[22]{};
+    char scheduled[22]{};
+    int64_t scheduled_until = 0;
     int64_t hint_until = 0;
     bool error = false;
     int64_t thinking_until = 0;
@@ -47,6 +49,22 @@ struct Message {
 class PetDisplay final : public Display {
 public:
     std::atomic<Intent> intent{Intent::None};
+    AlarmService* schedule = nullptr;
+    std::string Schedule(SpokenTime req) {
+        std::lock_guard guard(lock_);
+        if (!schedule || req.kind == SpokenTime::None)
+            return "INVALID REQUEST";
+        auto now = Millis();
+        // The transcript and the server tool call can describe the same turn.
+        if (req.kind == previous_.kind && req.value == previous_.value && now < repeat_until_)
+            return state_.scheduled;
+        auto result = schedule->Schedule(req, now);
+        previous_ = req;
+        repeat_until_ = now + 4500;
+        state_.scheduled_until = now + 3200;
+        std::snprintf(state_.scheduled, sizeof(state_.scheduled), "%.21s", result.c_str());
+        return result;
+    }
     PetDisplay() {
         width_ = 128;
         height_ = 64;
@@ -77,6 +95,9 @@ public:
     void SetChatMessage(const char* role, const char* content) override {
         if (role && content && *content && std::strcmp(role, "user") == 0) {
             std::lock_guard guard(lock_);
+            auto command = SpokenTime::Parse(content, Active().name);
+            if (command.kind != SpokenTime::None)
+                Schedule(command);
             uint32_t color;
             auto request = Command(content, Active().name, &color);
             if (color != Strip::Invalid)
@@ -103,6 +124,8 @@ public:
 private:
     std::recursive_mutex lock_;
     Message state_;
+    SpokenTime previous_{};
+    int64_t repeat_until_ = 0;
     bool Lock(int) override {
         lock_.lock();
         return true;
@@ -192,6 +215,19 @@ public:
                 if (!SetExternalColor(value))
                     return std::string("Enable the strip in PiP Studio first");
                 return true;
+            });
+        display_.schedule = &usb_.alarms;
+        McpServer::GetInstance().AddTool(
+            "self.clock.schedule",
+            "Only for an explicit request to set or cancel a timer or a one-time alarm on PiP. "
+            "Use command 'timer 600 seconds' (1 to 86400 seconds), 'alarm 07:30' (local 24-hour "
+            "time, "
+            "next occurrence within 24 hours), 'cancel timer' or 'cancel voice alarm'. "
+            "Ask for clarification for ambiguous times. No dates or recurring alarms. "
+            "Never cancel an existing item unless asked. Report the actual device response.",
+            PropertyList({Property("command", kPropertyTypeString)}),
+            [this](const PropertyList& args) -> ReturnValue {
+                return display_.Schedule(SpokenTime::Parse(args["command"].value<std::string>()));
             });
         bool once = Settings("pip").GetBool("next_pet");
         if (once)
@@ -292,7 +328,7 @@ private:
     Card::State card_last_ = Card::State::Stopped;
     Button talk_, up_, down_, pad_;
     Behavior brain_;
-    Countdown timer_;
+    int64_t timer_sound_until_ = 0;
     MicCheck mic_;
     Frame frame_;
     Peripherals bus_;
@@ -712,9 +748,9 @@ private:
             }
         } else
             listen_until_ = 0;
-        switch (timer_.Update(now, event & Timer)) {
+        switch (usb_.alarms.UpdateTimer(now, event & Timer)) {
             case Countdown::Change::Started:
-                lights_.alarm_until = 0;
+                lights_.alarm_until = timer_sound_until_ = 0;
                 display_.ShowNotification("5 MIN TIMER", 1200);
                 break;
             case Countdown::Change::Cancelled:
@@ -722,11 +758,26 @@ private:
                 break;
             case Countdown::Change::Done:
                 lights_.alarm_until = now + 5000;
+                if (!local_only_) {
+                    timer_sound_until_ = now + 30000;
+                    usb_.streams.Stop();
+                }
                 event |= Cuddle;
                 display_.ShowNotification("TIME IS UP!", 5000);
                 break;
             default:
                 break;
+        }
+        // Defer the timer chime if it expires during a spoken reply.
+        if (timer_sound_until_ > now && ring_ < 0 && !usb_.streams.Running() &&
+            s == kDeviceStateIdle && app.GetAudioService().IsPlaybackIdle()) {
+            timer_sound_until_ = 0;
+            app.Schedule([] {
+                auto& a = Application::GetInstance();
+                if (a.GetDeviceState() == kDeviceStateIdle)
+                    a.PlaySound(Lang::Sounds::OGG_POPUP);
+            });
+            return;
         }
         // Keep gesture sounds out of any active voice stream.
         if (ring_ < 0 && !local_only_ && !usb_.streams.Running() && Active().effects &&
@@ -766,9 +817,11 @@ private:
                        : !online_                  ? int(Scenes::Offline)
                                                    : forecast_.Code();
             Scenes::Weather(frame_, now, code, forecast_.Temperature(), forecast_.Day());
+            if (code == Scenes::Offline || code == Scenes::Missing)
+                return;
         }
-        if (timer_.Seconds(now)) {
-            int seconds = timer_.Seconds(now);
+        if (usb_.alarms.Seconds(now)) {
+            int seconds = usb_.alarms.Seconds(now);
             snprintf(buf, sizeof(buf), "%d:%02d", seconds / 60, seconds % 60);
             frame_.Text(buf, 57);
         }
@@ -813,20 +866,25 @@ private:
             if (n >= 0)
                 frame_.Rect(4, 38, n * 120 / Segment::Take, 4);
             frame_.Text(voice.Note(), 49);
+        } else if (now < msg.scheduled_until) {
+            Scenes::Schedule(frame_, now, msg.scheduled);
         } else if (page_ != Page::Pet && !pose.dim && now >= face_until_ && now - boot_ >= 2000 &&
                    (now < scene_until_ || (pose.phase == Phase::Pet && now >= msg.hint_until))) {
             DrawPage(now);
         } else if (!local_only_ && !pose.dim && s != kDeviceStateWifiConfiguring &&
-                   now - boot_ > 2500 && (!online_ || msg.error) &&
-                   (now < face_until_ || (now - boot_) % 9000 < 3200)) {
+                   now - boot_ > 2500 && (!online_ || msg.error) && now >= face_until_ &&
+                   (now - boot_) % 9000 < 3200) {
             frame_.Lost(now);
+        } else if (s == kDeviceStateStarting && !local_only_ && !pose.dim && now - boot_ >= 2000 &&
+                   now - boot_ < 8000 && now >= face_until_) {
+            frame_.Connecting(now);
         } else {
             frame_.Face(pose, now);
             if (hug_until_ > now && pose.mood == Mood::Love && pose.phase == Phase::Pet)
                 frame_.Hug(now + 2600 - hug_until_);
             const char* label = nullptr;
             char remaining[16]{};
-            int seconds = timer_.Seconds(now);
+            int seconds = usb_.alarms.Seconds(now);
             char title[22]{};
             if (usb_.streams.Running()) {
                 usb_.streams.Title(title, sizeof(title));
@@ -846,8 +904,6 @@ private:
                 label = "PLAYBACK";
             else if (now - boot_ < 2000)
                 label = Version;
-            else if (s == kDeviceStateStarting && !local_only_ && now - boot_ < 8000)
-                frame_.Signal(109, 26, now, false);
             else if (s == kDeviceStateActivating && !msg.error && now - boot_ < 18000)
                 label = "LINKING";
             else if (now < msg.hint_until && pose.phase == Phase::Pet)
@@ -855,8 +911,7 @@ private:
             else if (seconds && pose.phase == Phase::Pet) {
                 std::snprintf(remaining, sizeof(remaining), "%d:%02d", seconds / 60, seconds % 60);
                 label = remaining;
-            } else if (msg.error && !pose.dim)
-                frame_.Signal(109, 26, now, true);
+            }
             if (MicMode().manual && s == kDeviceStateListening)
                 label = "TALK TO SEND";
             if (label && !pose.dim) {
@@ -940,7 +995,7 @@ private:
             lights_.error = msg.error;
             lights_.pairing = (state == kDeviceStateWifiConfiguring && now < setup_until_) ||
                               (state == kDeviceStateActivating && msg.code[0]);
-            lights_.timer = timer_.Seconds(now) > 0;
+            lights_.timer = usb_.alarms.Seconds(now) > 0;
             auto color = LightColor(now, pose, lights_);
             switch (lamp_) {
                 case Intent::LampRed:

@@ -85,6 +85,18 @@ private:
 class Countdown {
 public:
     enum class Change { None, Started, Cancelled, Done };
+    bool Start(int64_t now, int seconds) {
+        if (end_ || seconds < 1 || seconds > 86400)
+            return false;
+        end_ = now + int64_t(seconds) * 1000;
+        return true;
+    }
+    bool Cancel() {
+        if (!end_)
+            return false;
+        end_ = 0;
+        return true;
+    }
     Change Update(int64_t now, bool toggle) {
         if (toggle) {
             if (end_) {

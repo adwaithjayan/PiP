@@ -44,6 +44,24 @@ struct Alarm {
 class AlarmClock {
 public:
     static constexpr int Count = 3;
+    // A separate one-time alarm uses the next local occurrence. Its absolute
+    // deadline is persisted separately so the existing weekly bank stays compatible.
+    static constexpr int Once = Count;
+    static int64_t Next(int64_t utc, int zone, int localMinute) {
+        int current = LocalMinute(utc, zone);
+        if (current < 0 || localMinute < 0 || localMinute >= 1440)
+            return 0;
+        int delta = localMinute - current;
+        if (delta <= 0)
+            delta += 1440;
+        return (utc / 60 + delta) * 60;
+    }
+    int64_t Deadline() const { return once_; }
+    void Arm(int64_t deadline) {
+        once_ = deadline;
+        if (snoozed_ == Once)
+            snoozed_ = -1;
+    }
     using Bank = std::array<Alarm, Count>;
     enum class Command { None, Snooze, Stop, Cancel, Test1, Test2, Test3 };
     static bool ValidTime(int64_t utc) { return utc >= 1700000000LL && utc <= 4102444800LL; }
@@ -82,6 +100,11 @@ public:
             snoozed_ = -1;
         int due = -1;
         if (ValidTime(utc)) {
+            if (once_ > 0 && utc >= once_) {
+                if (utc - once_ < 60)
+                    due = Once;
+                once_ = 0;
+            }
             int64_t minutes = utc / 60 + zone;
             int day = int(minutes / 1440), weekday = (day + 3) % 7;  // 1970-01-01 was Thursday.
             for (int i = 0; i < Count; ++i) {
@@ -111,6 +134,7 @@ public:
 
 private:
     Bank slots_{};
+    int64_t once_ = 0;
     std::array<int, Count> last_{{-1, -1, -1}};
     int active_ = -1, snoozed_ = -1;
     int64_t until_ = 0, wake_ = 0;

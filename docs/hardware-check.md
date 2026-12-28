@@ -1,6 +1,6 @@
-# PiP v1.5 Beta 3 retest
+# PiP v1.5 Beta 4 retest
 
-Use [Beta 3](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.3) on the Waveshare ESP32-S3-Zero. Test this build only. Save a private backup before flashing. Choose Update PiP if offered. Install PiP clears settings. Read the [wiring guide](../README.md#default-wiring) before powering the board.
+Use [Beta 4](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.4) on the Waveshare ESP32-S3-Zero. Test this build only. Save a private backup before flashing. Choose Update PiP if offered. Install PiP clears settings. Read the [wiring guide](../README.md#default-wiring) before powering the board.
 
 - [ ] With power disconnected, inspect ground, 3.3 V signals, amplifier power, and speaker across OUT+ and OUT−. Disconnect optional strips first. Stop immediately and disconnect power for unusual heat, smell or resets. Do not leave the unit unattended.
 - [ ] Check the PiP version at boot and in Studio. Verify pins, alarms and nickname. Start at low volume. Compare the offline mic playback with online speech at the same volume. Record whether audio breaks up on one or both.
@@ -8,7 +8,11 @@ Use [Beta 3](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.3) on the W
 - [ ] Enable Talk only, restart and try both wake phrases. Neither should start a conversation. Tap Talk to start, tap again to send. Check the 15-second limit. Re-enable wake phrases and restart before training.
 - [ ] Enable two pads and tap both together on the idle face. Check for a pair of animated hearts. Release, then swipe in both directions. Check for stray taps.
 - [ ] Enable the external strip, save and restart. Try “Set the external LED to purple”, “External LED rainbow” and “External LED follow”. Check the onboard light separately. Choose a custom colour in Studio and on the phone.
-- [ ] Open AI settings without USB. Export and reload a private draft. Verify any fields you transfer in XiaoZhi before saving. Keep private settings and memory content out of reports.
+- [ ] Start with Wi-Fi off, then restore it. Test normal boot, eyes, tilt and weather. The Wi-Fi symbol should never sit on top of the eyes.
+- [ ] Ask for a 20-second timer and wait for the bell. Try a second timer and cancel it by voice.
+- [ ] Choose a time two minutes ahead and say “Set an alarm for ...” with AM or PM. Check the OLED and Alarms panel. Verify the chime, snooze and dismissal. Set a second one-time alarm, cancel by voice and check the three weekly slots are unchanged.
+- [ ] Check the custom wake phrase status in Overview with Talk only enabled and disabled.
+- [ ] Build a playlist without USB and export the JSON. Reopen it on desktop, check each direct link, then save selected slots over USB. Keep links out of reports.
 - [ ] In offline mode verify spiral eyes, stars and tilt. In Diagnostics check red, green, then blue. Test onboard and external lighting separately. Power down before rewiring Touch B to RX. Check both swipes.
 - [ ] Stop playback. Hold Talk for over two seconds to go online. Verify Talk chat, then use Teach. Tap to record before each sample. Check that three samples save and try five wake-ups. Note the last prompt for any failure.
 - [ ] Enable weather with city coordinates if desired. Ask “Show the clock”, “Show weather” and “Switch to pet mode”. Verify the screen during speech. Check that a Wi-Fi interruption shows an animation, then restore Wi-Fi.

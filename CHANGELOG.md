@@ -1,5 +1,13 @@
 # PiP releases
 
+## v1.5.0-beta.4
+
+- Set and cancel a local countdown or one-time alarm by voice while online. Check the OLED confirmation. Weekly slots remain separate.
+- Give the startup and lost Wi-Fi animations their own frames, away from the regular eyes.
+- Build a private six-track playlist without USB. Generate direct links from filenames for files already uploaded to a public Supabase bucket. Save selected slots over USB.
+- Remove the cloud account editor from the website and phone setup. Clarify the custom wake phrase status. Prior releases remain archived.
+- This is a hardware test release. v1.1 remains the stable default.
+
 ## v1.5.0-beta.3
 
 - Adjust raw microphone gain before clipping. Check clipped samples in Diagnostics. Test low-frequency filtering, WebRTC noise reduction and a Talk-only setting in USB Studio or Wi-Fi setup.
