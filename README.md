@@ -4,22 +4,19 @@
 
 PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, stroke the touch pad for hearts, or shake the board to make PiP dizzy. The face, timer, microphone test and microSD playback work offline. Pair with XiaoZhi for online conversations.
 
-**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.5 Beta 4](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.4) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
+**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.5.0](https://adwaithjayan.github.io/PiP/?version=v1.5.0) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
 
 | Firmware | What you get | Merged firmware |
 | --- | --- | --- |
-| [v1.1 · stable](https://adwaithjayan.github.io/PiP/?version=v1.1) | The original pet and RGB feedback. Default on the website | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.1/Pip-S3-Zero.bin) |
-| [v1.5 Beta 4](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.4) | Spoken countdowns, a one-time voice alarm, separate Wi-Fi animation and a playlist editor | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.4/Pip-S3-Zero.bin) |
-| [v1.5 Beta 3](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.3) | Talk only, microphone filtering and diagnostics, external colour commands and two-pad hugs | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.3/Pip-S3-Zero.bin) |
-| [v1.5 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.2) | Tap-to-record training, phone settings, voice screens, animated motion, light controls and RX option | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.2/Pip-S3-Zero.bin) |
-| [v1.5 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1) | Personal HTTPS playlist, music controls and English voice requests | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.1/Pip-S3-Zero.bin) |
-| [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Scheduled alarms with SD songs, animated bell and weather scenes | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.4.0-beta.1/Pip-S3-Zero.bin) |
-| [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | Offline MP3 and WAV library, playback controls and custom pet sounds | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.3.0-beta.1/Pip-S3-Zero.bin) |
-| [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | USB diagnostics, calibration, assistant nickname, SD setup and all Beta 1 features | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.2/Pip-S3-Zero.bin) |
-| [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Custom pins, personal wake phrase, clock, weather and WAV playback | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.1/Pip-S3-Zero.bin) |
-| [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Original expressions, gestures, voice chat and timer | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.0/Pip-S3-Zero.bin) |
+| [v1.5.0 · Stable](https://adwaithjayan.github.io/PiP/?version=v1.5.0) | Default release with PiP Studio, configurable pins, personal wake phrase, phone setup, voice timers, alarms, lighting, microSD and Wi-Fi playlists | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0/Pip-S3-Zero.bin) |
+| [v1.0 · RGB](https://adwaithjayan.github.io/PiP/?version=v1.0.0) | Original pet plus onboard and optional external RGB lighting | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.0.0/Pip-S3-Zero.bin) |
+| [v0.5 · Original](https://adwaithjayan.github.io/PiP/?version=v0.5.0) | OLED expressions, gestures, voice chat and timer | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v0.5.0/Pip-S3-Zero.bin) |
 
-**v1.5 Beta 4 is a test release.** See the [focused retest](docs/hardware-check.md). Wake accuracy, speech playback, Wi-Fi setup and SD playback still need verification on hardware. If the board or amplifier becomes unusually hot, disconnect power. Check the supply, wiring and speaker load before reconnecting.
+[Get the v1.5.0 offline installer kit](https://adwaithjayan.github.io/PiP/downloads/v1.5.0/PiP-1.5.0-Kit.zip) · [Open the hardware checklist](https://adwaithjayan.github.io/PiP/downloads/v1.5.0/docs/PiP-v1.5.0-Checklist.html)
+
+**Release names** — The original firmware is now v0.5 (Git tag `v0.5.0`). The RGB firmware is v1.0 (Git tag `v1.0.0`). Those binaries are unchanged, so earlier downloads or embedded labels may use their former names v1.0 and v1.1, respectively. Original tags remain in Git for historical reference.
+
+**Verification** — v1.5.0 promotes the Beta 4 features and updates the release labels. Build checks, host tests and simulated flashing passed. Voice accuracy, scheduling, temperature and microSD playback still need checks on physical hardware. Disconnect power for unusual heating or repeated restarts.
 
 ## Flash over USB
 
@@ -31,7 +28,7 @@ Use a **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. Other boa
 4. Check the selected version and confirm. **Update PiP** preserves saved settings when the backup matches a compatible build. **Install PiP** replaces the firmware and saved settings. Keep power connected until verification completes.
 5. Press RESET if needed. To enter the bootloader manually, hold the built-in BOOT button, tap RESET, then release BOOT.
 
-For manual flashing, the merged release image starts at **0x0**. If you changed pins in the beta, power down and restore the original wiring before booting an older version.
+For manual flashing, the merged release image starts at **0x0**. If you changed pins in Studio, power down and restore the original wiring before booting an older version.
 
 ## Default wiring
 
@@ -45,25 +42,25 @@ Disconnect all power before wiring. Use the printed GPIO numbers, 3.3 V signals 
 | INMP441 | WS 2, SCK 3, SD 4 | 3V3, GND, L/R to GND |
 | MAX98357A | DIN 5, BCLK 6, LRC 7 | 5 V and GND. Wire a 4 Ω, 3 W speaker only between OUT+ and OUT− |
 | Normally open buttons | Talk 1, Volume + 10, Volume − 11 | Other side of each to GND |
-| Built-in RGB | 21 | Available from v1.1 |
+| Built-in RGB | 21 | Available from v1.0 |
 | Optional WS2812B | 13 | Through a 5 V 74AHCT125 with its output enabled, then 330 Ω in series to DIN |
-| Optional second TTP223 | OUT 18 or RX (GPIO44) | Same as first pad. RX needs v1.5 Beta 2 and a free UART RX pin |
-| Optional SPI microSD | SCK 14, MOSI 15, MISO 16, CS 17 | 3.3 V breakout with pull-ups. Beta only |
+| Optional second TTP223 | OUT 18 or RX (GPIO44) | Same as first pad. RX needs v1.5.0 and a free UART RX pin |
+| Optional SPI microSD | SCK 14, MOSI 15, MISO 16, CS 17 | 3.3 V breakout with pull-ups. v1.5.0 |
 
-Use a stable power supply for the amplifier. Power an external strip from an adequate separate 5 V supply. Share ground and keep external 5 V isolated from USB power and GPIO. Enable the case light in USB settings on the beta or triple-press Volume − in pet-only mode on v1.1 and later. Hold Volume − for 1.5 seconds to cycle through Mood, Status and Off.
+Use a stable power supply for the amplifier. Power an external strip from an adequate separate 5 V supply. Share ground and keep external 5 V isolated from USB power and GPIO. Enable the case light in USB settings on v1.5.0 or triple-press Volume − in pet-only mode on v1.0 and later. Hold Volume − for 1.5 seconds to cycle through Mood, Status and Off.
 
 For Touch B, select **Hardware → Touch B → RX · GPIO 44** and enable two pads under **Pet & touch**. Confirm the map and save. Disconnect power before moving the TTP223 OUT wire. Use 3.3 V for VCC. Disconnect any UART adapter. TX (GPIO43) sends boot logs and stays reserved. The native USB port works with this change. See [Waveshare’s pin reference](https://www.waveshare.com/wiki/ESP32-S3-Zero). Change back to GPIO18 and check all wiring before downgrading.
 
 ## Using PiP
 
-- **Offline pet** — Hold the external Talk switch while resetting, then release it once the face appears. Tap for an expression, double-tap for hearts, triple-tap for a five-minute timer or hold for a nap. Hold Volume + to record and play a short microphone test. In Beta 2, stop any audio and hold Talk for just over two seconds to start networking without resetting. A normal reset also restores network operation.
-- **Voice chat** — Reset normally. Join the displayed PiP-XXXX (Lumi-XXXX on v1.2 Beta 1) hotspot with its temporary password. Open [192.168.4.1](http://192.168.4.1) and set up 2.4 GHz Wi-Fi. Pair at [xiaozhi.me](https://xiaozhi.me/) with the code on the OLED. Set the agent name and English voice there. Use **Hi ESP**, the Talk button or a double-tap. Voice conversations are processed online.
+- **Offline pet** — Hold the external Talk switch while resetting, then release it once the face appears. Tap for an expression, double-tap for hearts, triple-tap for a five-minute timer or hold for a nap. Hold Volume + to record and play a short microphone test. On v1.5.0, stop any audio and hold Talk for just over two seconds to start networking without resetting. A normal reset also restores network operation.
+- **Voice chat** — Reset normally. Join the displayed PiP-XXXX hotspot with its temporary password. Open [192.168.4.1](http://192.168.4.1) and set up 2.4 GHz Wi-Fi. Pair at [xiaozhi.me](https://xiaozhi.me/) with the code on the OLED. Set the agent name and English voice there. Use **Hi ESP**, the Talk button or a double-tap. Voice conversations are processed online.
 
 ## PiP Studio
 
 ![PiP Studio firmware page with the release selector and supported board](docs/studio.png)
 
-**Connect to flash** enters the bootloader. **Connect device** reads a running PiP with v1.2 beta or newer over Web Serial. Disconnect the flasher and reset normally before using the editor. Studio does not require a Wi-Fi password. Editing is disabled until the board answers.
+**Connect to flash** enters the bootloader. **Connect device** reads a running PiP with v1.5.0 over Web Serial. Disconnect the flasher and reset normally before using the editor. Studio does not require a Wi-Fi password. Editing is disabled until the board answers.
 
 | Page | v1.5 controls |
 | --- | --- |
@@ -80,7 +77,7 @@ For Touch B, select **Hardware → Touch B → RX · GPIO 44** and enable two pa
 
 After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. v1.3 through v1.5 share the hardware profile with v1.2 Beta 2 and can import the v1.2 Beta 1 pins. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
 
-### Wi-Fi and phone settings from Beta 2
+### Wi-Fi and phone settings
 
 - **USB** — In Overview, enter the 2.4 GHz network name and password under Change Wi-Fi. Use a trusted USB connection. Press **Save Wi-Fi to PiP**, then reset normally. PiP tries the new network first if visible. This queues credentials without testing them. Re-entering a name replaces its password. PiP can fall back to another saved network.
 - **Phone** — When PiP is online and idle, hold Talk for just over two seconds or choose **Open phone setup** in Overview. Chat pauses. Join the temporary PiP hotspot with the password on the OLED. Stay connected even if the phone reports no internet. Open **http://192.168.4.1** in the phone browser. Tap Talk to redisplay the code if needed.
@@ -88,7 +85,7 @@ After editing, verify all assignments and choose **Save to PiP**. Disconnect pow
 - To **test a new network** before saving it, use Connect to Wi-Fi on the same phone page. Keep passwords, flash backups and private URLs out of reports.
 - **Lighting** lets you disable the onboard RGB separately. Save the external strip setting in your profile, then restart. Try “Red lights”, “Green lights”, “Blue lights”, “Pulse lights”, “Lights off” or “Automatic lights”. These temporary overrides affect enabled lights and clear after reset or cycling the light mode.
 
-### Listening and external lights in Beta 3
+### Listening and external lights
 
 - **Clipping** means a recording is too loud to represent without losing detail. In **Diagnostics**, check the sample counter while you speak at your usual distance. If it reports clipping, reduce **Hardware → Mic gain**, save and restart. Compare the offline mic test with an online reply. Isolate the mic from the speaker and keep its sound inlet clear.
 - **Hardware → Listening** offers low-frequency filtering and noise reduction, on by default. These reduce rumble and background noise. Misheard words can also come from speaker feedback or online transcription. Try the same short sentence five times with and without the filter. Save the listening mode and restart after changing it.
@@ -99,11 +96,11 @@ After editing, verify all assignments and choose **Save to PiP**. Disconnect pow
 
 **Custom wake phrase** in Overview is the training status of the optional local wake detector. Changing the nickname alone does not train it. **Trained** means PiP has stored a pattern from three recordings. **Paused** means Talk only is active. For account options, use Configure directly in [XiaoZhi](https://xiaozhi.me/).
 
-PiP is the device name. The assistant nickname defaults to PiP on a fresh installation. Use **Assistant** to choose a name such as Lumi. After saving and restarting, pair the board, wait for it to be idle and press **Teach**. In Beta 2, tap Touch A or **Record sample** and say “Hey Lumi” immediately when REC appears. Wait for the take to finish (about two seconds). Repeat for three accepted takes. A quiet or mismatched take can be retried. Cancel training keeps the previous phrase. Renaming alone does not retrain the detector. The board stores local voice features and keeps “Hi ESP” available. This experimental feature may miss a phrase or wake by mistake.
+PiP is the device name. The assistant nickname defaults to PiP on a fresh installation. Use **Assistant** to choose a name such as Lumi. After saving and restarting, pair the board, wait for it to be idle and press **Teach**. Tap Touch A or **Record sample** and say “Hey Lumi” immediately when REC appears. Wait for the take to finish (about two seconds). Repeat for three accepted takes. A quiet or mismatched take can be retried. Cancel training keeps the previous phrase. Renaming alone does not retrain the detector. The board stores local voice features and keeps “Hi ESP” available. This experimental feature may miss a phrase or wake by mistake.
 
-After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on English transcripts returned by XiaoZhi. Beta 2 keeps a requested clock or weather page visible during the spoken reply. A shake spins the eyes and a tilt shifts the gaze. An animated crossed Wi-Fi symbol indicates a lost connection. Online conversations and the wake label can go to XiaoZhi. XiaoZhi manages the cloud voice and persona. Use **My music** to give your own playlist priority for supported English music commands.
+After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on English transcripts returned by XiaoZhi. PiP keeps a requested clock or weather page visible during the spoken reply. A shake spins the eyes and a tilt shifts the gaze. An animated crossed Wi-Fi symbol indicates a lost connection. Online conversations and the wake label can go to XiaoZhi. XiaoZhi manages the cloud voice and persona. Use **My music** to give your own playlist priority for supported English music commands.
 
-In Beta 3, enable two pads and tap both together on the idle face for a hug with paired hearts. PiP groups overlapping contacts detected within 70 ms. Release both before the next gesture. For a directional swipe, start the second contact a little later.
+Enable two pads and tap both together on the idle face for a hug with paired hearts. PiP groups overlapping contacts detected within 70 ms. Release both before the next gesture. For a directional swipe, start the second contact a little later.
 
 By default, touch the first pad for half a second and release for hearts. A single digital TTP223 measures contact time. For directional swipes, enable the second pad and sweep over both within 370 ms. The timing is adjustable. Touch sensitivity itself depends on the module.
 
@@ -113,7 +110,7 @@ With playback stopped, double-press Volume + to cycle through the face, clock an
 
 The 128 × 64 OLED shows current conditions with animated pixel art. A smiling sun or crescent moon reflects the daylight flag from Open-Meteo. Drifting clouds, mist, falling rain or snow and flashes of lightning follow the weather code. The temperature stays alongside the animation. If weather is unavailable, PiP shows a sleeping or loading cloud with a short status.
 
-### Voice alarms and timers in Beta 4
+### Voice alarms and timers
 
 Pair PiP, verify the local time and UTC offset in **Alarms**, then speak online. PiP recognises a limited set of English transcripts. A compatible assistant can also call the device tool `self.clock.schedule` in the existing session. No separate endpoint is required. Confirm the result on the OLED or in Alarms. The cloud reply can differ if it misses a command.
 
@@ -149,7 +146,7 @@ Open [My music](https://adwaithjayan.github.io/PiP/?view=music) without USB on m
 
 For files you may share publicly, [Supabase Storage](https://supabase.com/docs/guides/storage/serving/downloads) has a [free plan with quotas](https://supabase.com/pricing). Create a public bucket named `pip-music` in your project. Upload MP3 or PCM WAV files to the top level using simple filenames. Expand **Create links with free file hosting** in My music. Enter your project reference and select the same local filenames. Studio builds the URLs locally without uploading or requesting the audio. Test each link yourself. Anyone with a public URL can download the file. Never upload private or unlicensed files. Spotify and YouTube player links do not provide PiP-compatible audio streams.
 
-From Beta 2, personal Wi-Fi playback starts off, including after updating from Beta 1. Saved titles and links stay on the device. Enable **Allow personal Wi-Fi playback** under My music to use this section. Double-tap Touch A during streaming to stop the track and request voice chat. A single tap still pauses. XiaoZhi handles its own catalog and online audio separately. Its agent settings determine whether its music service is available. The S3 has no Bluetooth Classic A2DP sink.
+Personal Wi-Fi playback starts off on a fresh install. Saved titles and links stay on the device. Enable **Allow personal Wi-Fi playback** under My music to use this section. Double-tap Touch A during streaming to stop the track and request voice chat. A single tap still pauses. XiaoZhi handles its own catalog and online audio separately. Its agent settings determine whether its music service is available. The S3 has no Bluetooth Classic A2DP sink.
 
 1. Put MP3 or 16-bit PCM WAV files you have permission to stream on your own HTTPS file server or cloud object storage. Use the direct file URL. In a private browser window, check that it serves the file without a login, redirect or player page. Public links can be opened by others. Keep private recordings off public hosts.
 2. In [PiP Studio](https://adwaithjayan.github.io/PiP/?view=music), use **Connect device → My music**. Choose one of six slots, enter a short title, paste the URL and choose **Save to playlist**. There is no need to restart. Stop streaming before replacing or removing tracks.
@@ -202,7 +199,7 @@ JSON export includes the hardware profile, nickname and any city coordinates. Pl
 
 The English PiP code lives in `firmware/`. The installer and USB editor live in `flasher/`. The build fetches a pinned [XiaoZhi S3-Zero fork](https://github.com/KhanhDev54/xiaozhi-s3zero-oled-vn/tree/1f3852b144e4537258d9976eb180309523482bf1) in `.build/` and applies `tools/framework.patch`. Edit the PiP sources directly. Preparation refreshes the generated copy. The upstream framework retains its original languages and licenses.
 
-Use ESP-IDF 6.1 with ESP32-S3 tools. This beta was compiled with v6.1.1 at `f055aa2808c74600d73215977dc53365f2b4010d`. Run from the project root.
+Use ESP-IDF 6.1 with ESP32-S3 tools. This release was compiled with v6.1.1 at `f055aa2808c74600d73215977dc53365f2b4010d`. Run from the project root.
 
 ```sh
 source /path/to/esp-idf/export.sh
@@ -217,7 +214,7 @@ The firmware is `.build/xiaozhi/build/merged-binary.bin`. For host tests only, r
 
 Run `npm run site` in `flasher/` to bundle the hosted site from the published catalog without a local firmware build. To test it, use Python with Playwright and Chromium and run `python3 tools/test_studio.py` and `python3 tools/test_ai.py` from the project root.
 
-The self-contained installer is `flasher/out/Install-Pip.html`. It embeds your local beta image. The hosted `index.html` defaults to v1.1. Only approved release hashes are supported. Each entry in `flasher/releases.json` pins the version, digest and staging commit used by the release workflow. The workflow verifies existing assets and attaches missing firmware to existing releases.
+The self-contained installer is `flasher/out/Install-Pip.html`. It embeds your local image. Both installers default to v1.5.0. Only approved release hashes are supported. The retired beta digests in `flasher/upgrade-sources.json` are used only to recognize compatible backups. Each entry in `flasher/releases.json` pins the version, display label, digest and staging commit used by the release workflow. The workflow verifies existing assets and attaches missing firmware to existing releases.
 
 For Pages, build with the exact published image using `PIP_IMAGE=/absolute/path/to/Pip-S3-Zero.bin npm run build` inside `flasher/`. From the project root run `python3 tools/sync_releases.py` to fetch and verify each GitHub Release attachment. Deploy `out/index.html`, `out/releases.json` and `out/downloads/` from the flasher folder to the root of `gh-pages`, preserving existing kits. The same-origin copies avoid cross-origin restrictions on release redirects. Studio verifies the selected file again before flashing.
 

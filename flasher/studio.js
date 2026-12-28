@@ -608,7 +608,7 @@ function send(cmd,extra={},old=legacy,delay=3500){
   return new Promise((resolve,reject)=>{
     if(exchange||closing||!writer)return reject(Error('Wait for the current request.'));
     const id=++sequence;
-    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v1.2 beta or later.')),delay);
+    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v1.5.0.')),delay);
     exchange={id,old,resolve,reject,timer};
     const line='\n'+(old?'@LUMI ':'@PIP ')+JSON.stringify({cmd,id,...extra})+'\n';
     writer.write(new TextEncoder().encode(line)).catch(e=>{if(exchange?.id===id)finish(e);});
@@ -652,7 +652,7 @@ $('configConnect').onclick=async()=>{
     opening=false;state(data);connected();
     $('saved').textContent=data.pending?'Restart required':'Current settings';
     if(['installPage','start','help'].includes(sectionId))tab('dashboard');else tab(sectionId);
-    note(data.pending?'Saved changes apply after a power cycle.':legacy?'v1.2 Beta 1 connected. Install v1.2 Beta 2 or later for diagnostics, calibration and nicknames.':'');
+    note(data.pending?'Saved changes apply after a power cycle.':legacy?'v1.2 Beta 1 connected. Install v1.5.0 for diagnostics, calibration and nicknames.':'');
     pollTimer=setInterval(()=>{
       if(!device||exchange||closing||saving||polling)return;
       const needTracks=device.player?.count&&!$('tracks').children.length;

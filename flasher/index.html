@@ -50,6 +50,7 @@
 <div class="row"><label for="version">Firmware version</label><a target="_blank" rel="noopener" id="notes">Release notes</a></div>
 <select id="version"></select>
 <p id="summary"></p>
+<p id="releaseNotice" hidden role="status"></p>
 <div class="actions">
 <button id="connect" class="primary" data-icon="flash">Connect to flash</button>
 <button id="backup" data-icon="download" hidden>Save backup</button>
@@ -80,7 +81,7 @@
 <p id="wakeHint" hidden></p><button class="text" data-go="assistant">Manage wake phrase</button></section>
 <section><h2>Quick controls</h2>
 <div class="actions"><button data-cmd="face">Show face</button><button data-cmd="clock">Show clock</button><button data-cmd="weather">Show weather</button><button data-cmd="pet">Restart offline</button></div>
-<p>Pet mode skips Wi-Fi and voice chat. From v1.5 Beta 2, hold Talk for just over two seconds while idle to go online.</p>
+<p>Pet mode skips Wi-Fi and voice chat. On v1.5.0, hold Talk for just over two seconds while idle to go online.</p>
 <div class="actions" data-b2 hidden><button data-cmd="online">Go online</button><button data-cmd="setup">Open phone setup</button></div></section>
 <section data-b2 hidden><h2>Change Wi-Fi</h2>
 <p>Save a preferred 2.4 GHz network over USB. PiP tries it on the next normal restart. A wrong password can replace the saved one. No connection test runs here.</p>
@@ -117,7 +118,7 @@
 </article>
 <article id="petPage" hidden>
 <section><h2>Affection gestures</h2><label class="check"><input id="second" type="checkbox">Use two TTP223 pads for swipes</label>
-<p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. In Beta 3, touch both pads together while PiP is idle for a hug with floating hearts. A swipe still gives the usual heart reaction.</p>
+<p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. On v1.5.0, touch both pads together while PiP is idle for a hug with floating hearts. A swipe still gives the usual heart reaction.</p>
 <div class="fields" data-v2><label>Minimum stroke (ms)<input type="number" id="stroke"></label><label>Swipe window (ms)<input type="number" id="swipe"></label></div></section>
 <section data-v2><h2>Pet behavior</h2><div class="fields"><label>Shake threshold (counts)<input type="number" id="shake"></label><label>Nap after (seconds)<input type="number" id="nap"></label></div>
 <label class="check"><input id="effects" type="checkbox">Play sounds for taps, shakes and affection</label>
@@ -133,7 +134,7 @@
 <section data-v2><h2>Assistant nickname</h2><div class="fields"><label>Nickname<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label><label>Wake matching threshold<input type="number" id="wake"></label></div>
 <p>Use 1–16 English letters and single spaces. The clock and wake label use the nickname. Higher thresholds allow looser matches. Save and restart before retraining.</p></section>
 <section><h2>Custom wake phrase</h2><p id="wakeInfo" aria-live="polite">Read your PiP to check training status.</p>
-<p>Pair PiP, wait for idle and press Teach. Say <strong id="wakeLabel">Hey PiP</strong> three times with pauses. From v1.5 Beta 2, tap Touch A or Record sample before each take and speak when REC appears. Voice features stay on the device. This experimental detector can miss speech or wake by mistake. “Hi ESP” remains available.</p>
+<p>Pair PiP, wait for idle and press Teach. Say <strong id="wakeLabel">Hey PiP</strong> three times with pauses. On v1.5.0, tap Touch A or Record sample before each take and speak when REC appears. Voice features stay on the device. This experimental detector can miss speech or wake by mistake. “Hi ESP” remains available.</p>
 <div class="actions"><button data-cmd="train">Teach</button><button data-b2 hidden data-cmd="record">Record sample</button><button data-b2 hidden data-cmd="cancelTeach">Cancel training</button><button data-cmd="forget">Forget phrase</button></div></section>
 </article>
 <article id="lighting" hidden>
@@ -185,7 +186,7 @@
 <button class="primary" id="save" type="submit" disabled>Save to PiP</button></div>
 </form>
 <article id="alarmPage" hidden>
-<section id="alarmNeeded"><h2>Scheduled alarms</h2><p>Connect PiP running v1.4 Beta 1 to set up to three weekly alarms. Each has its own sound and repeat days.</p><button data-go="installPage">Choose firmware</button></section>
+<section id="alarmNeeded"><h2>Scheduled alarms</h2><p>Connect PiP running v1.5.0 to set up to three weekly alarms. Each has its own sound and repeat days.</p><button data-go="installPage">Choose firmware</button></section>
 <div id="alarms" hidden>
 <section>
 <div class="row"><div><small>LOCAL TIME ON PIP</small><strong id="deviceTime"></strong></div>
@@ -272,7 +273,7 @@
 </div>
 </article>
 __GUIDE__
-<footer><span>PiP Studio · v1.5 Beta 4</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v1.5.0</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

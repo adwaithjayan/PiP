@@ -1,6 +1,6 @@
-# PiP v1.5 Beta 4 retest
+# PiP v1.5.0 hardware checklist
 
-Use [Beta 4](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.4) on the Waveshare ESP32-S3-Zero. Test this build only. Save a private backup before flashing. Choose Update PiP if offered. Install PiP clears settings. Read the [wiring guide](../README.md#default-wiring) before powering the board.
+Use [v1.5.0](https://adwaithjayan.github.io/PiP/?version=v1.5.0) on the Waveshare ESP32-S3-Zero. Test this build only. Save a private backup before flashing. Choose Update PiP if offered. Install PiP clears settings. Read the [wiring guide](../README.md#default-wiring) before powering the board.
 
 - [ ] With power disconnected, inspect ground, 3.3 V signals, amplifier power, and speaker across OUT+ and OUT−. Disconnect optional strips first. Stop immediately and disconnect power for unusual heat, smell or resets. Do not leave the unit unattended.
 - [ ] Check the PiP version at boot and in Studio. Verify pins, alarms and nickname. Start at low volume. Compare the offline mic playback with online speech at the same volume. Record whether audio breaks up on one or both.
@@ -34,19 +34,12 @@ These are checks to run on a physical Waveshare ESP32-S3-Zero. The boxes represe
 
 ## Optional historical comparisons
 
-Only use this section to investigate a regression. Start with the default pin map. In [PiP Studio](https://adwaithjayan.github.io/PiP/), choose each version in order. Back up first. When offered, **Update PiP** keeps compatible settings. **Install PiP** clears settings. Record the version and result for each row. Save custom pin changes until the last test so older versions can use the original wiring.
+For a regression comparison, save a backup, disconnect power and verify the default pin layout before booting older firmware. Routine checks only need v1.5.0.
 
-| Done | Version | Check on the S3-Zero |
-| --- | --- | --- |
-| ☐ | [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Face, touch, shake, countdown, microphone playback and Talk. |
-| ☐ | [v1.1](https://adwaithjayan.github.io/PiP/?version=v1.1) | Built-in RGB modes and optional external pixel. |
-| ☐ | [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Connect device, original pin map, clock, swipe and 24 kHz PCM `/LUMI.WAV`. |
-| ☐ | [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | Diagnostics, nickname, calibration and `/PIP/MUSIC/START.WAV`. |
-| ☐ | [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | MP3, WAV, library order, pause, pet sounds and custom clips. |
-| ☐ | [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Preserved settings, scheduling, chime, alarm song, snooze and OLED motion. |
-| ☐ | [v1.5 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1) | Personal playlist, Wi-Fi playback, physical controls, voice handoff and offline fallback. |
-
-Run the detailed checks below on the newest build. Earlier firmware only includes the features available at its release.
+| Version | Check on the S3-Zero |
+| --- | --- |
+| [v0.5](https://adwaithjayan.github.io/PiP/?version=v0.5.0) | Face, touch, shake, countdown, microphone playback and Talk. |
+| [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0.0) | Built-in RGB modes and optional external pixels. |
 
 ## Pet-only boot
 
@@ -86,7 +79,7 @@ Run the detailed checks below on the newest build. Earlier firmware only include
 
 ## v1.5 personal playlist
 
-In Beta 2 enable **Allow personal Wi-Fi playback** before testing.
+Enable **Allow personal Wi-Fi playback** before testing.
 
 - [ ] After upgrading from v1.4, verify the nickname, pins, saved alarms and SD settings. Boot online. Check time and lower the speaker volume.
 - [ ] Save two direct HTTPS links to your own audio, one MP3 and one 16-bit PCM WAV. Keep USB connected for diagnostics. Play each and check sound, OLED title, elapsed time and dropouts.

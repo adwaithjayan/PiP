@@ -1,5 +1,15 @@
 # PiP releases
 
+## v1.5.0 · Stable
+
+- Promote the Beta 4 feature set and update the OLED, phone setup and USB version to 1.5.0. Firmware behaviour and saved settings are unchanged.
+- Make this release the default in PiP Studio. Keep the original OLED pet as v0.5 and the RGB milestone as v1.0. Their full release tags are `v0.5.0` and `v1.0.0`. Both firmware images retain their original checksums.
+- Archive the intermediate builds and retain their checksums for settings-preserving upgrades.
+- Build, host and flasher tests passed. Hardware verification is still open for voice, heat, alarms and microSD.
+
+<details>
+<summary>Archived prerelease history</summary>
+
 ## v1.5.0-beta.4
 
 - Set and cancel a local countdown or one-time alarm by voice while online. Check the OLED confirmation. Weekly slots remain separate.
@@ -59,10 +69,12 @@
 
 Added USB pin configuration, experimental personal wake detection, swipe gestures, clock, weather, voice commands and pet-only WAV playback.
 
-## v1.1
+</details>
+
+## v1.0 · RGB lighting (formerly v1.1)
 
 Added onboard and optional case lighting with Mood, Status and Off modes.
 
-## v1.0
+## v0.5 · Original OLED pet (formerly v1.0)
 
 Introduced the OLED pet, touch and motion input, a local timer, microphone playback and XiaoZhi conversations.

@@ -114,7 +114,24 @@ def check(page):
         page.click(f'nav [data-id="{view}"]')
 
     page.goto("https://pip.test/")
-    assert page.input_value("#version") == "v1.1"
+    assert page.input_value("#version") == "v1.5.0"
+    assert page.inner_text('#channel') == 'Stable'
+    assert page.locator('#releaseList .releaseRow b').all_text_contents()==['v1.5.0','v1.0','v0.5']
+    tags=page.locator('#version option').evaluate_all('list => list.map(x=>x.value)')
+    assert tags==['v1.5.0','v1.0.0','v0.5.0']
+    assert 'beta' not in page.inner_text('#releaseList').lower()
+    assert 'saved changes' in page.text_content('#wireInfo')
+    for versions,tag in [(['v0.5','v0.5.0'],'v0.5.0'),(['v1.0','v1.1','v1.0.0'],'v1.0.0'),
+                         (['v1.5.0','v1.5.0-beta.4'],'v1.5.0')]:
+        for version in versions:
+            page.goto('https://pip.test/?version='+version)
+            assert page.input_value('#version')==tag
+            assert page.get_attribute('#binLink','href').endswith('/'+tag+'/Pip-S3-Zero.bin')
+            assert page.get_attribute('#notes','href').endswith('/tag/'+tag)
+            assert page.is_visible('#releaseNotice')==(version in ['v1.0','v1.1','v1.5.0-beta.4'])
+            assert ('Fixed wiring' in page.text_content('#wireInfo'))==(tag!='v1.5.0')
+    page.goto("https://pip.test/")
+    print("PASS stable default, original and RGB names, historical links, current wiring and release assets")
     assert page.is_disabled("#save") and page.is_disabled("#micGain")
     page.click("#configConnect")
     page.wait_for_selector("#dashboard")

@@ -19,7 +19,7 @@
 <p><b>Updating from an earlier version?</b> Use Save backup after connecting. A matching backup changes the button to Update PiP, which keeps device settings. If the button still says Install PiP, proceeding replaces the firmware and saved settings.</p>
 <p><b>Pet only.</b> Hold your external Talk button on GPIO1, tap RESET and release Talk when the face appears. PiP skips Wi-Fi and cloud activation until the next normal restart.</p>
 <p><b>Check audio offline.</b> In pet-only mode, hold Volume + for 1.5 seconds. Release it and speak when you see <b>MIC TEST</b>. PiP plays the three-second clip back through the speaker. This test runs in memory.</p>
-<h3>v1.5 Beta 2</h3><p>Hold Talk for just over two seconds when idle. From pet-only mode it starts Wi-Fi. From online mode it opens phone setup. Join the PiP hotspot with the code on screen and visit http://192.168.4.1. Use Device settings, then press RESET to apply changes.</p>
+<h3>v1.5.0</h3><p>Hold Talk for just over two seconds when idle. From pet-only mode it starts Wi-Fi. From online mode it opens phone setup. Join the PiP hotspot with the code on screen and visit http://192.168.4.1. Use Device settings, then press RESET to apply changes.</p>
 <p>After saving an assistant name and restarting, choose Teach when online and idle. Tap Touch A or Record sample before each of three takes. Speak when REC appears. Watch the OLED for retry feedback. Touch B can use RX (GPIO44) with a 3.3 V TTP223. Leave TX free.</p>
 <h3>For voice conversations</h3>
 <ol>
@@ -29,9 +29,9 @@
 <li>Say <b>“Hi ESP”</b>, wait for the listening bars, then ask a question. Try the Talk button if wake detection is unreliable.</li>
 </ol>
 <p>The wake word is detected on the board. XiaoZhi processes conversations online. A tap hides the setup screen without stopping its hotspot. Use pet-only boot to keep Wi-Fi off.</p></section><section><h2>Get to know PiP</h2>
-<p><b>v1.2 beta features</b></p><p>Hold a finger on the primary pad for about half a second and release it to get hearts. Enable the second pad to detect a swipe in either direction. Double-press Volume + to cycle through the face, clock and weather screens.</p>
+<p><b>Touch and display controls · v1.5.0</b></p><p>Hold a finger on the primary pad for about half a second and release it to get hearts. Enable the second pad to detect a swipe in either direction. Double-press Volume + to cycle through the face, clock and weather screens.</p>
 <p>After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The last command restarts the device offline until the next normal reset.</p>
-<p>For v1.2 offline audio, place a 24 kHz, 16-bit PCM file at /PIP/MUSIC/START.WAV on a FAT32 card for Beta 2. Beta 1 uses /LUMI.WAV. Enable SD, restart in pet-only mode, then double-press Volume − to play or stop.</p>
+<p>For offline audio, place MP3 or 16-bit PCM WAV files in /PIP/MUSIC/ on a FAT32 card. Enable SD, restart in pet-only mode, then double-press Volume − to play or stop.</p>
 <h3>v1.3 offline music and pet sounds</h3>
 <p>Enable microSD and restart in pet-only mode. Use a FAT32 card and select Check card under MicroSD. Add MP3 or 16-bit PCM WAV files to /PIP/MUSIC/ using a card reader. PiP reads up to 96 tracks, including one level of subfolders. Use simple English file names. Standard sample rates from 8 to 48 kHz work in mono or stereo.</p>
 <p>Double-press Volume − to play or stop. During playback, tap Touch A to pause or resume, double-press Volume + to skip and press Talk for the previous track. Use Pet &amp; touch to try sounds, and MicroSD to adjust their volume and style. Power down before inserting or removing a card.</p>
@@ -40,7 +40,7 @@
 <p>A swinging bell and blinking light signal the alarm. Tap to snooze for five minutes or press Talk to stop. Each alarm stops after a minute. In pet-only mode, use a song from MicroSD or the numbered files in /PIP/ALARMS/. Missing files use the built-in chime. Online mode sounds an alert when idle.</p>
 <p>Enable weather, enter city coordinates and connect to Wi-Fi. The OLED shows the current temperature and an animated sun, moon, clouds, fog, rain, snow or lightning. Open-Meteo supplies the weather and daylight information.</p>
 <h3>v1.5 personal music</h3>
-<p>In Beta 2, enable Wi-Fi playback in My music first. Save up to six direct HTTPS audio links. Use MP3 or 16-bit PCM WAV files you have permission to stream. PiP reads the files over Wi-Fi, so the USB connection can be removed if another power supply keeps PiP running. The URLs are stored on the board and may be in full flash backups.</p>
+<p>Enable Wi-Fi playback in My music first. Save up to six direct HTTPS audio links. Use MP3 or 16-bit PCM WAV files you have permission to stream. PiP reads the files over Wi-Fi, so the USB connection can be removed if another power supply keeps PiP running. The URLs are stored on the board and may be in full flash backups.</p>
 <p>When online and idle, double-press Volume − to start or stop. Tap Touch A to pause or resume, double-press Volume + for the next track and press Talk for the previous one. A voice conversation or scheduled alarm stops the stream. In pet-only mode the same controls use the SD card.</p>
 <p>With voice preference enabled and a track saved, wake PiP and try “Play my music” or “Play track two”. XiaoZhi processes speech online. Matching English commands switch to the saved playlist. Other music requests may still play through the provider.</p>
 <h3>Pet controls</h3><table><tbody><tr><td>Tap the pad</td><td>Cycle through a grin, hearts, a wink and surprise. Gestures also wake the sleeping face.</td></tr>
@@ -53,7 +53,7 @@
 <tr><td>Wait</td><td>Eyes close and dim after 90 seconds of inactivity by default. The screen goes dark after another three minutes. The wake word remains available when paired and online.</td></tr>
 <tr><td>Hold Talk</td><td>Hold for just over two seconds while idle to reopen Wi-Fi setup. Use a normal reset to exit pet-only mode.</td></tr></tbody></table>
 <p>Voice mode takes priority over gestures. Moving bars mean listening, dots mean waiting and the mouth tracks the level of speaker audio. A crossed-out signal in the corner indicates offline operation or a connection error.</p>
-<h3>Read the RGB light · v1.1 and later</h3>
+<h3>Read the RGB light · v1.0 and later</h3>
 <p>Mood adds colors for expressions. Status shows the current activity. Off keeps the LEDs dark. A nap turns the light off in both active modes.</p>
 <table><tbody>
 <tr><td><i style="--c:#25de77"></i>Green</td><td>Ready for a conversation</td></tr>

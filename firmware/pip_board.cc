@@ -31,7 +31,7 @@ static Usb* portal = nullptr;
 extern "C" bool pip_mobile(const char* body, char* reply, size_t size) {
     return portal && portal->Mobile(body, reply, size);
 }
-static constexpr char Version[] = "PIP V1.5.0-BETA.4";
+static constexpr char Version[] = "PIP V1.5.0";
 static int64_t Millis() { return esp_timer_get_time() / 1000; }
 
 // Only a small snapshot crosses tasks. No screen writes from audio callbacks.

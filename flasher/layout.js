@@ -54,7 +54,7 @@ function tab(id) {
   $('requirement').textContent='Connect a running PiP via USB to read settings. Use v1.5 or later for Wi-Fi music.';
   $('deviceNote').hidden=['installPage','start','help','musicPage'].includes(id)||!!device;
   if(device && !device.schema && id==='diagnostics') {
-    $('requirement').textContent='Install v1.2 Beta 2 or later to use live readings and hardware checks.';
+    $('requirement').textContent='Install v1.5.0 to use live readings and hardware checks.';
     $('deviceNote').hidden=false;
   }
   menu(false);

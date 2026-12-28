@@ -1,0 +1,42 @@
+[
+  {
+    "tag": "v1.2.0-beta.1",
+    "sha256": "2fc3603eb0cc03a5ac0c6a60e124d401dc7e1ba05c35150615bf46c9623cc24f",
+    "commit": "5695984f66efd1e37dc3ba136dd61c6bc72b9a40"
+  },
+  {
+    "tag": "v1.2.0-beta.2",
+    "sha256": "b7d4da38830a1e1c9b0de1cbe5f77c87ac7a14f458ecd2f7a5c8ed97526edd67",
+    "commit": "eca0cd77cf25772f0d8e4586a5d008ecd4f3096a"
+  },
+  {
+    "tag": "v1.3.0-beta.1",
+    "sha256": "fa6b0c38e57c7043bd80a0fc76a9c14ad0c0369cbef15d14a6cfaec83385faf9",
+    "commit": "cba63744d093a24f87ac7c3af47c6bc241055a1b"
+  },
+  {
+    "tag": "v1.4.0-beta.1",
+    "sha256": "27180b9c48d0120b385c0d369072fc754a6dcd90194335c9b00da3f217d67055",
+    "commit": "a49a71be7dd2fd5d013ab226656b5c57ace1300c"
+  },
+  {
+    "tag": "v1.5.0-beta.1",
+    "sha256": "d6d659d38434190d7ec8f5e88a86425eaafa8058f2464d6e534683c3a6ee0d5b",
+    "commit": "c65840ee4f2f0fd2be2cf2cc043165fa89515146"
+  },
+  {
+    "tag": "v1.5.0-beta.2",
+    "sha256": "bdb5b7ed5ddeb43cef1f4518f32bce1007c40505ec43b3c5c8b78e49879c9678",
+    "commit": "b1e9030a54fbcc8403017ecc5f848a2d70cffa24"
+  },
+  {
+    "tag": "v1.5.0-beta.3",
+    "sha256": "f9f11e78219438ff2da4063b3ec149b2a2dc7e713964f20bdf4b8c294c313c8a",
+    "commit": "52cae3937ab5a3b3b920e345fe1b6f463efe6128"
+  },
+  {
+    "tag": "v1.5.0-beta.4",
+    "sha256": "7d9a27b47d513a3fb142245e3dd7aae0832c7a6db4cbaf1f584efafe824c2629",
+    "commit": "bd51f263b14cdc4191d638cb6a3111a6e3b9ddaf"
+  }
+]
