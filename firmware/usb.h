@@ -10,6 +10,7 @@
 #include "config.h"
 #include "media.h"
 #include "settings.h"
+#include "streaming.h"
 #include "voice.h"
 
 namespace pip {
@@ -43,6 +44,7 @@ struct Readings {
 inline Readings readings;
 class Usb {
 public:
+    Streams streams;
     AlarmService alarms;
     std::atomic<unsigned> actions{0};
     std::atomic<bool> local{false}, ready{false};
@@ -51,6 +53,7 @@ public:
         card_ = &card;
         card_->Init();
         alarms.Init();
+        streams.Init();
         local = offline;
         if (!usb_serial_jtag_is_driver_installed()) {
             usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
@@ -75,7 +78,7 @@ private:
             return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "1.4.0-beta.1");
+        cJSON_AddStringToObject(root, "version", "1.5.0-beta.1");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
@@ -117,7 +120,8 @@ private:
         card_->Report(root, start_);
         start_ = -1;
         alarms.Report(root);
-        char line[3072] = "\n@PIP ";
+        streams.Report(root);
+        char line[3584] = "\n@PIP ";
         if (cJSON_PrintPreallocated(root, line + 6, sizeof(line) - 8, false)) {
             size_t size = strlen(line);
             line[size++] = '\n';
@@ -178,6 +182,40 @@ private:
             auto field = cJSON_GetObjectItemCaseSensitive(root, key);
             return Integer(field) ? field->valueint : -1;
         };
+        if (cmd == "streamSave") {
+            auto title = cJSON_GetObjectItemCaseSensitive(root, "title");
+            auto url = cJSON_GetObjectItemCaseSensitive(root, "url");
+            if (!cJSON_IsString(title) || !cJSON_IsString(url))
+                return "title and HTTPS link required";
+            return streams.Store(number("slot"), title->valuestring, url->valuestring);
+        }
+        if (cmd == "streamErase")
+            return streams.Store(number("slot"), nullptr, nullptr);
+        if (cmd == "streamOptions")
+            return streams.Preferences(number("voice"), number("order"));
+        if (cmd == "streamStop") {
+            streams.Stop();
+            return "ok";
+        }
+        if (cmd == "streamPlay") {
+            int slot = number("slot");
+            if (local || !ready || PersonalVoice().Step() ||
+                (readings.audioBusy && !streams.Running()))
+                return "connect to Wi-Fi and wait for idle";
+            if (!streams.Available(slot))
+                return "empty track";
+            streams.requested = slot;
+            return "ok";
+        }
+        if (cmd == "streamPause" || cmd == "streamPrev" || cmd == "streamNext") {
+            if (!streams.Running())
+                return "start a stream first";
+            if (cmd == "streamPause")
+                streams.Pause();
+            else
+                streams.Jump(cmd == "streamNext" ? 1 : -1);
+            return "ok";
+        }
         using Request = AlarmClock::Command;
         if (cmd == "alarmSave") {
             Alarm a{number("enabled"), number("minute"), number("days"), number("source")};

@@ -5,10 +5,10 @@
 #include <vector>
 #include "application.h"
 #include "sounds.h"
-#include "wave.h"
+#include "stream_reader.h"
 
 namespace pip {
-// All decoding, resampling and I2S writes run on the single offline audio worker.
+// All decoding, resampling and I2S writes run on the active audio worker.
 class Playback {
     esp_ae_rate_cvt_handle_t cvt_ = nullptr;
     void* decoder_ = nullptr;
@@ -62,9 +62,15 @@ class Playback {
             return false;
         return Output(converted_.data(), out, gain);
     }
+    bool online_ = false;
     bool Continue() {
         while (paused_ && jump_ == 0)
             vTaskDelay(pdMS_TO_TICKS(30));
+        if (online_) {
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() != kDeviceStateIdle || !app.GetAudioService().IsPlaybackIdle())
+                return false;
+        }
         return jump_ == 0;
     }
     std::atomic<bool>& paused_;
@@ -98,6 +104,26 @@ public:
         }
         return written > 0;
     }
+
+private:
+    bool Decode(int bytes, int rate, esp_audio_dec_info_t& info) {
+        esp_audio_dec_in_raw_t raw{};
+        raw.buffer = encoded_.data();
+        raw.len = bytes;
+        esp_audio_dec_out_frame_t out{};
+        out.buffer = reinterpret_cast<uint8_t*>(pcm_.data());
+        out.len = pcm_.size() * sizeof(int16_t);
+        auto result = esp_mp3_dec_decode(decoder_, &raw, &out, &info);
+        if (result != ESP_AUDIO_ERR_OK || raw.consumed != raw.len || out.decoded_size > out.len ||
+            (out.decoded_size & 1))
+            return false;
+        if (out.decoded_size && (info.bits_per_sample != 16 || info.sample_rate != uint32_t(rate) ||
+                                 !Convert(out.decoded_size / 2, info.channel, rate, 100)))
+            return false;
+        return true;
+    }
+
+public:
     bool Mp3(FILE* f) {
         Mp3Frames frames;
         if (!frames.Open(f) || esp_mp3_dec_open(nullptr, 0, &decoder_) != ESP_AUDIO_ERR_OK ||
@@ -109,20 +135,38 @@ public:
             int bytes = frames.Next(f, encoded_.data());
             if (bytes <= 0)
                 return bytes == 0 && written > 0;
-            esp_audio_dec_in_raw_t raw{};
-            raw.buffer = encoded_.data();
-            raw.len = bytes;
-            esp_audio_dec_out_frame_t out{};
-            out.buffer = reinterpret_cast<uint8_t*>(pcm_.data());
-            out.len = pcm_.size() * sizeof(int16_t);
-            auto result = esp_mp3_dec_decode(decoder_, &raw, &out, &info);
-            if (result != ESP_AUDIO_ERR_OK || raw.consumed != raw.len ||
-                out.decoded_size > out.len || (out.decoded_size & 1))
+            if (!Decode(bytes, frames.rate, info))
                 return false;
-            if (out.decoded_size &&
-                (info.bits_per_sample != 16 || info.sample_rate != uint32_t(frames.rate) ||
-                 !Convert(out.decoded_size / 2, info.channel, frames.rate, 100)))
+        }
+        return false;
+    }
+    template <class Source, class Started>
+    bool Stream(Source& source, std::atomic<int>& seconds, Started started) {
+        bool starting = true;
+        online_ = true;
+        StreamReader<Source> frames(source);
+        if (!frames.Open())
+            return false;
+        if (!frames.channels &&
+            (esp_mp3_dec_open(nullptr, 0, &decoder_) != ESP_AUDIO_ERR_OK || !decoder_))
+            return false;
+        encoded_.resize(StreamReader<Source>::Capacity);
+        esp_audio_dec_info_t info{};
+        while (Continue()) {
+            int bytes = frames.Next(encoded_.data());
+            if (bytes <= 0)
+                return bytes == 0 && written > 0;
+            if (frames.channels) {
+                memcpy(pcm_.data(), encoded_.data(), bytes);
+                if (!Convert(bytes / 2, frames.channels, frames.rate, 100))
+                    return false;
+            } else if (!Decode(bytes, frames.rate, info))
                 return false;
+            if (written && starting) {
+                started();
+                starting = false;
+            }
+            seconds = written / 24000;
         }
         return false;
     }

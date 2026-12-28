@@ -308,11 +308,133 @@ function alarmState(data,first){
     a.snoozed>=0?'Alarm '+(a.snoozed+1)+' snoozed · '+Math.floor(a.remaining/60)+':'+String(a.remaining%60).padStart(2,'0'):'';
   edits.forEach(e=>e.refresh(first));
 }
+// The browser sends direct links only in the explicit USB save command.
+// State polling and profile exports contain no track URLs.
+let streamDirty=false,streamSaving=false,libraryKey='';
+const songDirty=()=>streamDirty||streamSaving||!!$('streamName').value||!!$('streamURL').value;
+const streamLabels=['STOPPED','BUFFERING','PLAYING','FINISHED','CONNECTION FAILED','CHECK LINK','CHECK AUDIO','LOW MEMORY','EMPTY SLOT'];
+const streamMessages=[
+  'Choose a track to start playback.','Connecting to the audio host…','',
+  'Playlist finished.','Check Wi-Fi, the board clock and the server certificate.',
+  'Use a direct HTTPS audio URL without redirects or login.','Use an MP3 or 16-bit PCM WAV. Check that the file plays from the direct link.',
+  'Stop playback and restart PiP.','Save a track to that slot first.'
+];
+function streamPrefs(){
+  return {voice:Number($('streamVoice').checked),order:Number($('streamOrder').value)};
+}
+function streamChange(){
+  const s=device?.stream,cfg=streamPrefs();
+  streamDirty=!!s&&(cfg.voice!==Number(s.voice)||cfg.order!==s.order);
+  $('applyStream').disabled=!streamDirty;
+  $('streamResult').textContent=streamDirty?'Unsaved changes':'';
+}
+$('streamVoice').onchange=$('streamOrder').onchange=streamChange;
+$('applyStream').onclick=async()=>{
+  const cfg=streamPrefs();
+  const reply=await control('streamOptions',cfg);
+  if(!reply)return;
+  streamChange();
+  if(!streamDirty)$('streamResult').textContent='Playback settings saved.';
+};
+function streamList(s){
+  const selected=$('streamSlot').value;
+  $('streamSlot').replaceChildren();
+  $('streamTracks').replaceChildren();
+  for(const [slot,title] of s.titles.entries()){
+    $('streamSlot').add(new Option((slot+1)+' · '+(title||'Empty'),slot));
+    if(!title)continue;
+    const row=document.createElement('div');
+    row.className='streamRow';row.dataset.slot=String(slot);
+    const position=document.createElement('small'),label=document.createElement('b');
+    position.textContent=String(slot+1).padStart(2,'0');
+    label.textContent=title;
+    const play=document.createElement('button'),remove=document.createElement('button');
+    play.textContent='Play';remove.textContent='Remove';
+    play.setAttribute('aria-label','Play '+title);
+    remove.setAttribute('aria-label','Remove '+title);
+    play.onclick=()=>control('streamPlay',{slot});
+    remove.onclick=async()=>{
+      if(!confirm('Remove “'+title+'” from PiP? The original file stays on your server.'))return;
+      const reply=await control('streamErase',{slot});
+      if(reply&&!reply.stream.titles[slot]){
+        $('streamSlot').value=String(slot);
+        $('songResult').textContent='Removed from PiP.';
+      }
+    };
+    row.append(position,label,play,remove);
+    $('streamTracks').append(row);
+  }
+  const first=s.titles.indexOf('');
+  $('streamSlot').value=selected||String(first<0?0:first);
+}
+function streamState(data,first){
+  const s=data?.stream;
+  $('streamNeeded').hidden=!!s;$('streamControls').hidden=!s;
+  if(!s){
+    $('songEditor').reset();$('streamTracks').replaceChildren();$('streamSlot').replaceChildren();
+    libraryKey='';streamDirty=streamSaving=false;
+    $('songResult').textContent=$('streamResult').textContent='';return;
+  }
+  const key=JSON.stringify(s.titles);
+  if(libraryKey!==key){libraryKey=key;streamList(s);}
+  if(first){
+    $('streamVoice').checked=s.voice;$('streamOrder').value=String(s.order);
+    streamChange();
+  }
+  const active=s.state===1||s.state===2, count=s.titles.filter(Boolean).length;
+  const available=!data.local&&data.ready&&!data.step&&!data.pending&&(!data.live.busy||active);
+  $('songCount').textContent=count+' of '+s.titles.length+' slots';
+  $('streamState').textContent=s.paused?'PAUSED':streamLabels[s.state]||'STOPPED';
+  $('streamTitle').textContent=active?s.titles[s.index]||'Opening track…':count?'Your music':'Add your first track';
+  $('elapsed').textContent=active?Math.floor(s.seconds/60)+':'+String(s.seconds%60).padStart(2,'0'):'';
+  $('streamHelp').textContent=data.local?'Restart normally with Wi-Fi to stream. You can save tracks while offline.':
+    !available?'Wait for PiP to be online and idle.':streamMessages[s.state]||'';
+  $('streamPlayPause').textContent=active?(s.paused?'Resume':'Pause'):'Play';
+  $('streamPlayPause').disabled=!active&&(!available||!count);
+  for(const id of ['streamStop','streamPrev','streamNext'])$(id).disabled=!active;
+  for(const row of $('streamTracks').children){
+    const here=active&&Number(row.dataset.slot)===s.index;
+    row.setAttribute('aria-current',String(here));
+    row.children[2].disabled=!available||here;
+    row.children[2].textContent=here?(s.paused?'Paused':'Playing'):'Play';
+    row.children[3].disabled=active||streamSaving;
+  }
+  $('storeTrack').disabled=active||streamSaving;
+}
+$('streamPlayPause').onclick=()=>[1,2].includes(device.stream.state)?control('streamPause'):control('streamPlay',{slot:6});
+for(const cmd of ['streamPrev','streamNext','streamStop'])$(cmd).onclick=()=>control(cmd);
+$('songEditor').onsubmit=async e=>{
+  e.preventDefault();
+  if(!device?.stream||streamSaving)return;
+  const title=$('streamName').value.trim(),url=$('streamURL').value.trim();
+  const slot=Number($('streamSlot').value),old=device.stream.titles[slot];
+  const message=$('songResult');
+  if(!title||title.length>36||/[^ -~]|[\[\]{}"\\]/.test(title)){
+    message.textContent='Use a short English title without quotes, brackets or backslashes.';return;
+  }
+  if(!/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z0-9-]+\/.+/.test(url)||url.length>384||/[^!-~]|[\[\]{}"\\#<>]/.test(url)){
+    message.textContent='Use a direct HTTPS file link without credentials, a port or a fragment.';return;
+  }
+  if(old&&!confirm('Replace “'+old+'” in slot '+(slot+1)+'?'))return;
+  streamSaving=true;message.textContent='Saving over USB…';
+  for(const el of $('songEditor').elements)el.disabled=true;
+  const reply=await control('streamSave',{slot,title,url});
+  streamSaving=false;
+  for(const el of $('songEditor').elements)el.disabled=false;
+  if(reply?.stream?.titles[slot]!==title){
+    message.textContent='Could not verify. Check the link and device status.';return;
+  }
+  $('streamURL').value=$('streamName').value='';
+  const next=reply.stream.titles.indexOf('');
+  if(next>=0)$('streamSlot').value=String(next);
+  message.textContent='Saved in slot '+(slot+1)+'.';
+};
 function state(data){
   const first=!device;
   device=data;
   playerState(data,first);
   alarmState(data,first);
+  streamState(data,first);
   const live=data?.live||{};
   const memory=v=>Number.isInteger(v)?Math.round(v/1024)+' KiB':null;
   const space=v=>v>=0?v+' MiB':null;
@@ -334,8 +456,8 @@ function state(data){
     const test=['display','led','speaker','mic','check','prepare'].includes(cmd);
     const stop=cmd==='music'&&live.card===1;
     b.disabled=!data||saving||(legacy&&test)||
-      (cmd==='train'&&(!data.ready||data.step||data.pending))||
-      (cmd==='pet'&&(data.local||data.pending||dirty||alarmDirty()||audioDirty))||
+      (cmd==='train'&&([1,2].includes(data.stream?.state)||!data.ready||data.step||data.pending))||
+      (cmd==='pet'&&(data.local||data.pending||dirty||songDirty()||alarmDirty()||audioDirty))||
       (['mic','speaker'].includes(cmd)&&(!data.local||live.busy))||
       (card&&(!data.local||!(legacy?data.config[21]:live.sd)||(!stop&&(live.busy||data.pending))));
   }
@@ -453,7 +575,7 @@ $('configConnect').onclick=async()=>{
   }
 };
 $('configDisconnect').onclick=()=>{
-  if(!saving&&(!(dirty||alarmDirty()||audioDirty)||confirm('Discard unsaved edits and disconnect?')))shutdown('USB disconnected.');
+  if(!saving&&(!(dirty||songDirty()||alarmDirty()||audioDirty)||confirm('Discard unsaved edits and disconnect?')))shutdown('USB disconnected.');
 };
 $('form').onsubmit=async e=>{
   e.preventDefault();
@@ -510,5 +632,5 @@ for(const btn of document.querySelectorAll('[data-cmd]')){
     }catch(e){note(e.message,true);}
   };
 }
-window.addEventListener('beforeunload',e=>{if(dirty||alarmDirty()||audioDirty||saving){e.preventDefault();e.returnValue=true;}});
+window.addEventListener('beforeunload',e=>{if(dirty||songDirty()||alarmDirty()||audioDirty||saving){e.preventDefault();e.returnValue=true;}});
 setupNavigation();loadLayout(defaults);state(null);connected();tab('installPage');

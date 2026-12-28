@@ -9,6 +9,7 @@ const symbols={
  bulb:'M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4',
  bell:'M4 16h16l-2-3V9a6 6 0 0 0-12 0v4z M10 20q2 3 4 0 M12 1v2',
  clock:'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',
+ music:'M9 17V5l12-3v14 M9 9l12-3 M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M21 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  sd:'M4 21V9l6-6h10v18zM11 7v3m3-3v3m3-3v3',
  book:'M12 6q-4-3-10-1v14q5-2 10 1 5-3 10-1V5q-6-2-10 1v14',
  help:'M12 3a9 9 0 1 0 .01 0M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3v.1',
@@ -28,6 +29,7 @@ const intros={
  lighting:'Configure the onboard light and an optional external strip.',
  alarmPage:'Choose a time, repeat days and sound for each alarm.',
  clockPage:'Choose the first screen and set your local time.',
+ musicPage:'Manage your personal playlist over USB. PiP streams directly over Wi-Fi.',
  storage:'Prepare a FAT32 card and control offline playback.',
  start:'Wire the S3-Zero, pair with XiaoZhi or start offline.',
  help:'Recover a connection and check common wiring problems.'
@@ -49,7 +51,7 @@ function tab(id) {
   $('intro').textContent=intros[id];
   $('guide').hidden=id==='start';
   $('form').hidden=!$('form').contains($(id));
-  $('requirement').textContent='Connect a running PiP via USB to read settings. Use v1.4 Beta 1 for alarms and animated weather.';
+  $('requirement').textContent='Connect a running PiP via USB to read settings. Use v1.5 Beta 1 to stream your own music.';
   $('deviceNote').hidden=['installPage','start','help'].includes(id)||!!device;
   if(device && !device.schema && id==='diagnostics') {
     $('requirement').textContent='Install v1.2 Beta 2 or later to use live readings and hardware checks.';

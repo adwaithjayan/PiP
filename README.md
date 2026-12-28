@@ -4,18 +4,19 @@
 
 PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, stroke the touch pad for hearts, or shake the board to make PiP dizzy. The face, timer, microphone test and microSD playback work offline. Pair with XiaoZhi for online conversations.
 
-**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
+**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.5 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
 
 | Firmware | What you get | Merged firmware |
 | --- | --- | --- |
 | [v1.1 · stable](https://adwaithjayan.github.io/PiP/?version=v1.1) | The original pet and RGB feedback. Default on the website | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.1/Pip-S3-Zero.bin) |
+| [v1.5 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1) | Personal HTTPS playlist, music controls and English voice requests | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Scheduled alarms with SD songs, animated bell and weather scenes | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.4.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | Offline MP3 and WAV library, playback controls and custom pet sounds | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.3.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | USB diagnostics, calibration, assistant nickname, SD setup and all Beta 1 features | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.2/Pip-S3-Zero.bin) |
 | [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Custom pins, personal wake phrase, clock, weather and WAV playback | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Original expressions, gestures, voice chat and timer | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.0/Pip-S3-Zero.bin) |
 
-v1.4 Beta 1 has passed software tests. Physical verification on the S3-Zero is pending. Save a backup first and lower the speaker volume before testing.
+v1.5 Beta 1 has passed software tests. Physical verification on the S3-Zero is pending. Save a backup first and lower the speaker volume before testing.
 
 ## Flash over USB
 
@@ -59,7 +60,7 @@ Use a stable power supply for the amplifier. Power an external strip from an ade
 
 **Connect to flash** enters the bootloader. **Connect device** reads a running PiP with v1.2 beta or newer over Web Serial. Disconnect the flasher and reset normally before using the editor. Studio does not require a Wi-Fi password. Editing is disabled until the board answers.
 
-| Page | v1.4 controls |
+| Page | v1.5 controls |
 | --- | --- |
 | Overview | Read Wi-Fi signal, available memory, volume and wake status. Change the display, restart offline or export a settings file. |
 | Hardware | Swap two GPIO assignments, review the wiring map and set display address, contrast, rotation, microphone gain or volume limit. |
@@ -69,15 +70,16 @@ Use a stable power supply for the amplifier. Power an external strip from an ade
 | Lighting | Control brightness and mirror the onboard light to one to eight WS2812B pixels. |
 | Clock & weather | Pick the first screen, set the UTC offset, sync time over USB and optionally set city coordinates. |
 | Alarms | Check PiP’s local time, set three repeating alarms and choose a chime or SD track. |
+| My music | Save six HTTPS links, choose a song, manage playback and set the voice preference. |
 | MicroSD | Check capacity, create folders, browse tracks, change playback order and set expression volume and style. |
 
-After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. v1.3 and v1.4 share the hardware profile with v1.2 Beta 2 and can import the v1.2 Beta 1 pins. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
+After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. v1.3 through v1.5 share the hardware profile with v1.2 Beta 2 and can import the v1.2 Beta 1 pins. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
 
 ### Assistant and gestures
 
 PiP is the device name. The assistant nickname defaults to PiP on a fresh installation. Use **Assistant** to choose a name such as Lumi. After saving and restarting, pair the board, wait for it to be idle and press **Teach**. Say “Hey Lumi” three times, watching the OLED and pausing between samples. Renaming alone does not retrain the detector. The board stores local voice features and keeps “Hi ESP” available. This experimental feature may miss a phrase or wake by mistake.
 
-After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on English transcripts returned by XiaoZhi. Online conversations and the wake label can go to XiaoZhi. The cloud voice, persona and music provider remain managed by XiaoZhi.
+After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on English transcripts returned by XiaoZhi. Online conversations and the wake label can go to XiaoZhi. XiaoZhi manages the cloud voice and persona. Use **My music** to give your own playlist priority for supported English music commands.
 
 By default, touch the first pad for half a second and release for hearts. A single digital TTP223 measures contact time. For directional swipes, enable the second pad and sweep over both within 370 ms. The timing is adjustable. Touch sensitivity itself depends on the module.
 
@@ -103,6 +105,18 @@ The 128 × 64 OLED shows current conditions with animated pixel art. A smiling s
 In pet-only mode, an alarm stops ordinary music and plays the selected song for up to a minute. Missing or unreadable files fall back to the chime. In online mode PiP uses an alert when idle. Voice activity can delay or silence the audio. Keep PiP powered, check the volume and verify the clock before relying on an alarm.
 
 Each enabled alarm repeats weekly on the selected days. Simultaneous slots ring once, with the first slot taking priority. One snooze can be pending. A new snooze replaces the previous one. Editing the snoozed slot or restarting cancels the snooze. Stopping an alarm leaves its schedule enabled.
+
+### Personal music over Wi-Fi
+
+1. Put MP3 or 16-bit PCM WAV files you have permission to stream on your own HTTPS file server or cloud object storage. Use the direct file URL. In a private browser window, check that it serves the file without a login, redirect or player page. Public links can be opened by others. Keep private recordings off public hosts.
+2. In [PiP Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1), use **Connect device → My music**. Choose one of six slots, enter a short title, paste the URL and choose **Save to playlist**. There is no need to restart. Stop streaming before replacing or removing tracks.
+3. Boot normally and wait until PiP is online and idle. Select a track or press **Play** to start at the first occupied slot. Try pause, previous, next and stop. Choose play through, repeat all, repeat track or shuffle and save playback settings. The OLED shows the track name and moving bars.
+4. To start by voice, leave **Prefer my playlist** enabled, wake PiP and say “Play my music”, “Play music” or “Play track two”. Track numbers refer to slots 1–6. XiaoZhi still receives the voice request. PiP waits for a matching English transcript and an idle speaker before starting your playlist. The server may begin a reply first. Other requests, including arbitrary song titles, can still use the provider. The buttons and Studio select your music directly.
+5. Double-press Volume − to start or stop. Tap Touch A to pause or resume, double-press Volume + for next and press Talk for previous. Voice activity, a scheduled alarm or a Wi-Fi disconnect can stop playback. To listen without Wi-Fi, reboot in pet-only mode with your microSD card.
+
+PiP fetches the audio directly from the host in small chunks. You can use the physical controls without USB if PiP stays powered. Use the same sample rates as offline playback. Links are limited to 384 printable ASCII characters over HTTPS on the default port. Use a domain name, percent-encode spaces and omit fragments. The server must return audio with HTTP 200. Subscription services, web players, redirects, playlist files and DRM are unsupported. A long pause may cause the host to close the connection. Restart the track to reconnect.
+
+**Privacy** — Studio sends links to PiP over USB. PiP stores them in device flash and reports titles to Studio. Full flash backups may contain those links. Avoid passwords and access tokens. Use **Remove** to clear a slot. This leaves the original file on your host.
 
 ### Offline music
 
@@ -135,11 +149,11 @@ To replace a sound, enable custom WAV files and add a 16-bit PCM clip under `/PI
 | Hold to sleep or wake | `SLEEP.WAV`, `WAKE.WAV` |
 | Five-minute countdown ends | `TIMER.WAV` |
 
-The THEMES, ANIM and CONFIG folders are reserved. Personal cloud streaming is outside this beta. Online song requests still use the XiaoZhi service.
+The THEMES, ANIM and CONFIG folders are reserved.
 
 ### Files and privacy
 
-JSON export includes the hardware profile, nickname and any city coordinates. Alarm schedules, sound settings, Wi-Fi credentials and trained voice features stay on the board. Import validates the layout, requires the matching schema and waits for manual confirmation before saving. A full flash backup can include passwords and personal voice data. Keep it private.
+JSON export includes the hardware profile, nickname and any city coordinates. Playlist links, alarm schedules, sound settings, Wi-Fi credentials and trained voice features stay on the board. Import validates the layout, requires the matching schema and waits for manual confirmation before saving. A full flash backup can include passwords and personal voice data. Keep it private.
 
 ## Build and test
 

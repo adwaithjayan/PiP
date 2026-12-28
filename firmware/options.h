@@ -31,7 +31,20 @@ struct Options {
 };
 
 enum class Page { Pet, Clock, Weather };
-enum class Intent { None, PetOnly, Face, Clock, Weather };
+enum class Intent {
+    None,
+    PetOnly,
+    Face,
+    Clock,
+    Weather,
+    PlaylistStart,
+    Track1,
+    Track2,
+    Track3,
+    Track4,
+    Track5,
+    Track6
+};
 inline Intent Command(std::string_view text, std::string_view name = "Lumi") {
     char buf[65]{};
     unsigned n = 0;
@@ -43,7 +56,7 @@ inline Intent Command(std::string_view text, std::string_view name = "Lumi") {
             space = n > 0;
             continue;
         }
-        if (c < 'a' || c > 'z' || n >= 62)
+        if (((c < 'a' || c > 'z') && (c < '1' || c > '6')) || n >= 62)
             return Intent::None;
         if (space)
             buf[n++] = ' ';
@@ -66,6 +79,16 @@ inline Intent Command(std::string_view text, std::string_view name = "Lumi") {
         s.remove_prefix(7);
     if (s.size() > 7 && s.substr(s.size() - 7) == " please")
         s.remove_suffix(7);
+    if (s == "play my music" || s == "play music" || s == "play my playlist" ||
+        s == "play some music" || s == "play a song" || s == "play a music")
+        return Intent::PlaylistStart;
+    if (s.substr(0, 11) == "play track ") {
+        constexpr std::string_view nums[] = {"one", "two", "three", "four", "five", "six"};
+        auto suffix = s.substr(11);
+        for (int i = 0; i < 6; i++)
+            if (suffix == nums[i] || (suffix.size() == 1 && suffix[0] == '1' + i))
+                return Intent(int(Intent::Track1) + i);
+    }
     if (s == "switch to pet mode" || s == "enter pet mode")
         return Intent::PetOnly;
     if (s == "show face" || s == "show your face" || s == "switch to face mode")

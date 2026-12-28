@@ -11,6 +11,9 @@ let config=Array.from({length:18},(_,i)=>i+1).concat([1,100,0,1,0,0,0,0,0,0]);
 window.legacyUsb=false;
 window.hasPlayer=true;
 window.hasAlarms=true;
+window.hasMusic=true;
+window.onlineMode=false;
+window.musicState={state:0,index:-1,seconds:0,paused:false,voice:true,order:0,titles:['','','','','','']};
 window.schedule={minute:-1,zone:330,ring:-1,snoozed:-1,remaining:0,
   slots:Array.from({length:3},()=>({enabled:0,minute:420,days:127,source:0,track:''}))};
 window.audio={gain:60,style:0,order:0,custom:1,effects:true,revision:1,paused:false,index:-1};
@@ -61,6 +64,20 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         if(d.cmd==='dismiss')schedule.ring=-1;
         data.alarms=schedule;
       }
+      if(hasMusic&&hasAlarms&&hasPlayer&&!legacyUsb){
+        data.version='1.5.0-beta.1';
+        data.local=!onlineMode;data.ready=onlineMode;
+        if(d.cmd==='streamSave')musicState.titles[d.slot]=d.title;
+        if(d.cmd==='streamErase')musicState.titles[d.slot]='';
+        if(d.cmd==='streamOptions')Object.assign(musicState,{voice:!!d.voice,order:d.order});
+        if(d.cmd==='streamPlay')Object.assign(musicState,{state:2,index:d.slot===6?0:d.slot,seconds:75});
+        if(d.cmd==='streamPause')musicState.paused=!musicState.paused;
+        if(d.cmd==='streamNext')musicState.index=1;
+        if(d.cmd==='streamPrev')musicState.index=0;
+        if(d.cmd==='streamStop')Object.assign(musicState,{state:0,index:-1,paused:false});
+        if(musicState.state===2)data.live.busy=true;
+        data.stream=musicState;
+      }
       const line='device log\\n'+prefix+JSON.stringify(data)+'\\n';
       rx.enqueue(new TextEncoder().encode(line.slice(0,41)));
       rx.enqueue(new TextEncoder().encode(line.slice(41)));
@@ -80,6 +97,49 @@ def check(page):
     page.click("#configConnect")
     page.wait_for_selector("#dashboard")
     assert page.is_disabled("#connect")
+    navigate("musicPage")
+    assert page.is_disabled("#streamPlayPause")
+    page.fill("#streamName","Test recording")
+    page.fill("#streamURL","http://audio.example/test.mp3")
+    page.click("#storeTrack")
+    assert not page.evaluate("sent.some(x=>x.cmd==='streamSave')")
+    page.fill("#streamURL","https://audio.example/test.mp3?file=private")
+    page.click("#storeTrack")
+    page.wait_for_selector("#streamTracks .streamRow")
+    assert page.input_value("#streamURL")=="" and page.input_value("#streamSlot")=="1"
+    page.fill("#streamName","R"*36)
+    page.fill("#streamURL","https://audio.example/dawn.wav")
+    page.click("#storeTrack")
+    page.wait_for_selector('#streamTracks [data-slot="1"]')
+    assert page.is_disabled("#streamPlayPause")
+    page.evaluate("onlineMode=true")
+    page.wait_for_selector("#streamPlayPause:enabled")
+    page.click("#streamPlayPause")
+    page.wait_for_function('document.querySelector("#elapsed").textContent==="1:15"')
+    assert page.inner_text("#streamTitle")=="Test recording"
+    assert page.is_disabled("#storeTrack")
+    page.click("#streamPlayPause")
+    assert page.inner_text("#streamPlayPause")=="Resume"
+    page.click("#streamPlayPause")
+    page.click("#streamNext")
+    assert page.inner_text("#streamTitle")=="R"*36
+    page.set_viewport_size({"width":320,"height":850})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.set_viewport_size({"width":1350,"height":900})
+    page.click("#streamPrev")
+    assert page.inner_text("#streamTitle")=="Test recording"
+    page.click("#streamStop")
+    page.select_option("#streamOrder","3")
+    page.uncheck("#streamVoice")
+    page.click("#applyStream")
+    page.wait_for_function('document.querySelector("#streamResult").textContent.includes("saved")')
+    assert page.evaluate("musicState.order===3 && !musicState.voice")
+    page.once("dialog",lambda dialog:dialog.accept())
+    page.click('#streamTracks [data-slot="1"] button:last-child')
+    page.wait_for_selector('#streamTracks [data-slot="1"]',state="detached")
+    page.evaluate("onlineMode=false")
+    page.wait_for_selector("#streamPlayPause:disabled")
+    print("PASS v1.5 HTTPS link validation, USB playlist, controls, preferences, mobile layout and removal")
     navigate("diagnostics")
     assert "0x3C" in page.inner_text("#inputs")
     for cmd in ("display", "mic", "speaker", "led"):
@@ -177,6 +237,7 @@ def check(page):
     navigate("dashboard")
     with page.expect_download() as transfer:
         page.click("#export")
+    assert b"audio.example" not in transfer.value.path().read_bytes()
     page.set_input_files("#load", transfer.value.path())
     page.wait_for_selector("#hardware")
     assert page.is_disabled("#save")
@@ -185,6 +246,16 @@ def check(page):
     page.wait_for_selector("#configConnect")
     assert page.is_enabled("#connect")
     print("PASS USB, diagnostics, folder request, import/export and settings readback")
+    page.evaluate("hasMusic=false")
+    page.click("#configConnect")
+    page.wait_for_selector("#configDisconnect")
+    navigate("musicPage")
+    assert page.is_hidden("#streamControls") and page.is_visible("#streamNeeded")
+    navigate("alarmPage")
+    assert page.is_visible("#alarms")
+    page.click("#configDisconnect")
+    page.wait_for_selector("#configConnect")
+    print("PASS v1.4 fallback and playlist link exclusion from profile export")
     page.evaluate("hasAlarms=false")
     page.click("#configConnect")
     page.wait_for_selector("#configDisconnect")

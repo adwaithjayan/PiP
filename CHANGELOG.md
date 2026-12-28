@@ -1,5 +1,13 @@
 # PiP releases
 
+## v1.5.0-beta.1
+
+- Studio adds **My music**, with six saved direct HTTPS links and independent online playback preferences. The player reads MP3 and 16-bit PCM WAV audio in chunks without an SD card.
+- Play a specific slot, pause, skip, stop, repeat or shuffle. The OLED shows the title and playback status.
+- Recognized English requests such as “Play my music” and “Play track two” can select the personal playlist. XiaoZhi provides the speech transcript. The preference can be disabled.
+- Studio keeps links out of readback and profile exports. Private flash backups can include saved links.
+- Added host and browser tests for fragmented audio, invalid links, voice commands, switching tracks and older releases. S3 Wi-Fi, voice handoff and audio output still need hardware verification.
+
 ## v1.4.0-beta.1
 
 - The OLED uses a swinging bell for alarms and the countdown, a moon for snooze, and animated weather scenes with daytime and nighttime variations.

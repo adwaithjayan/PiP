@@ -196,6 +196,10 @@ private:
     int64_t face_until_ = 0;
     Alarm ringing_{};
     int ring_ = -1;
+    int voice_song_ = -1;
+    int64_t wait_until_ = 0;
+    DeviceState last_chat_ = kDeviceStateUnknown;
+    Streams::State last_stream_ = Streams::State::Stopped;
     int64_t chime_at_ = 0, snooze_until_ = 0;
     Card::State card_last_ = Card::State::Stopped;
     Button talk_, up_, down_, pad_;
@@ -284,6 +288,7 @@ private:
         }
         if (ring_ < 0)
             return;
+        usb_.streams.Stop();
         if (card_.Playing())
             card_.Jump(-2);
         if (now < chime_at_ || card_.Busy() || mic_.Current(now) != Phase::Pet ||
@@ -301,6 +306,81 @@ private:
         }
         chime_at_ = now + 1850;
     }
+    void OnlineMusic(unsigned& event, DeviceState state, bool online, int64_t now, Intent intent) {
+        using State = Streams::State;
+        auto& stream = usb_.streams;
+        auto& app = Application::GetInstance();
+        if (local_only_)
+            return;
+        if (intent >= Intent::PlaylistStart && stream.voice && stream.Available(Streams::First)) {
+            voice_song_ = intent == Intent::PlaylistStart ? Streams::First
+                                                          : int(intent) - int(Intent::Track1);
+            wait_until_ = now + 8000;
+            last_chat_ = kDeviceStateUnknown;
+        }
+        if (!online || ring_ >= 0 || PersonalVoice().Step() ||
+            (event & (unsigned(Offline) | Setup))) {
+            voice_song_ = -1;
+            stream.Stop();
+        }
+        if (voice_song_ >= 0) {
+            if (now >= wait_until_) {
+                voice_song_ = -1;
+                display_.ShowNotification("TRY MUSIC BUTTON");
+            } else if (state == kDeviceStateIdle && app.GetAudioService().IsPlaybackIdle()) {
+                stream.requested = voice_song_;
+                voice_song_ = -1;
+            } else if (state != last_chat_) {
+                // Close the current turn before opening the private audio URL.
+                if (state == kDeviceStateListening)
+                    app.EndConversationIfListening();
+                else if (state == kDeviceStateSpeaking)
+                    app.Schedule([] {
+                        auto& a = Application::GetInstance();
+                        if (a.GetDeviceState() == kDeviceStateSpeaking) {
+                            a.AbortSpeaking(kAbortReasonNone);
+                            a.GetAudioService().ResetDecoder();
+                        }
+                    });
+            }
+            last_chat_ = state;
+        }
+        if (stream.Running() && state != kDeviceStateIdle)
+            stream.Stop();
+        if (event & Music) {
+            if (stream.Running())
+                stream.Stop();
+            else
+                stream.requested = Streams::First;
+            event &= ~Music;
+        }
+        int slot = stream.requested.exchange(-1);
+        if (slot >= 0) {
+            if (online && ring_ < 0 && state == kDeviceStateIdle && !PersonalVoice().Step() &&
+                app.GetAudioService().IsPlaybackIdle()) {
+                stream.Start(slot);
+                page_ = Page::Pet;
+            } else
+                display_.ShowNotification("WAIT FOR ONLINE IDLE");
+        }
+        if (stream.Running() && (event & CyclePage)) {
+            stream.Jump(1);
+            event &= ~CyclePage;
+        }
+        auto status = stream.state.load();
+        if (status != last_stream_) {
+            const char* message = status == State::Network    ? "CHECK WI-FI OR TLS"
+                                  : status == State::Link     ? "CHECK DIRECT URL"
+                                  : status == State::Audio    ? "CHECK AUDIO FILE"
+                                  : status == State::Memory   ? "LOW MEMORY"
+                                  : status == State::Empty    ? "ADD A SONG IN STUDIO"
+                                  : status == State::Finished ? "PLAYLIST FINISHED"
+                                                              : nullptr;
+            if (message)
+                display_.ShowNotification(message);
+            last_stream_ = status;
+        }
+    }
     void Controls(unsigned& event, DeviceState state, bool online, int64_t now) {
         auto& app = Application::GetInstance();
         bool idle = online && state == kDeviceStateIdle;
@@ -314,7 +394,10 @@ private:
         if ((event & TestSpeaker) && local_only_ && !card_.Busy() &&
             mic_.Current(now) == Phase::Pet)
             app.Schedule([] { Application::GetInstance().PlaySound(Lang::Sounds::OGG_POPUP); });
-        switch (display_.intent.exchange(Intent::None)) {
+        auto intent = display_.intent.exchange(Intent::None);
+        OnlineMusic(event, state, online, now, intent);
+        idle = idle && !usb_.streams.Running();
+        switch (intent) {
             case Intent::PetOnly:
                 event |= Offline;
                 break;
@@ -407,6 +490,13 @@ private:
             event &= ~(Hold | Tap | PadTalk | Timer);
         if (event & PadTalk)
             event |= Talk;
+        if (usb_.streams.Running()) {
+            if (event & Tap)
+                usb_.streams.Pause();
+            if (event & Talk)
+                usb_.streams.Jump(-1);
+            event &= ~(Tap | Talk);
+        }
         if (card_.Playing()) {
             if (event & Tap)
                 card_.Pause();
@@ -481,8 +571,8 @@ private:
                 break;
         }
         // Keep gesture sounds out of any active voice stream.
-        if (ring_ < 0 && !local_only_ && Active().effects && !card_.Busy() &&
-            mic_.Current(now) == Phase::Pet && (event & (Tap | Shake | Cuddle)) &&
+        if (ring_ < 0 && !local_only_ && !usb_.streams.Running() && Active().effects &&
+            !card_.Busy() && mic_.Current(now) == Phase::Pet && (event & (Tap | Shake | Cuddle)) &&
             (s == kDeviceStateIdle || s == kDeviceStateWifiConfiguring)) {
             app.Schedule([event] {
                 auto& a = Application::GetInstance();
@@ -570,7 +660,16 @@ private:
             char remaining[16]{};
             int seconds = timer_.Seconds(now);
             char title[22]{};
-            if (card_.Playing()) {
+            if (usb_.streams.Running()) {
+                usb_.streams.Title(title, sizeof(title));
+                label = usb_.streams.paused                             ? "PAUSED"
+                        : usb_.streams.state == Streams::State::Opening ? "BUFFERING"
+                                                                        : title;
+                for (int i = 0; i < 4; i++) {
+                    int h = usb_.streams.paused ? 2 : 2 + int((now / 120 + i * 3) % 9);
+                    frame_.Rect(3 + i * 3, 49 - h, 2, h);
+                }
+            } else if (card_.Playing()) {
                 card_.Title(title, sizeof(title));
                 label = card_.paused ? "PAUSED" : *title ? title : "SD PLAYBACK";
             } else if (mic_.Current(now) == Phase::Listening)
@@ -625,7 +724,7 @@ private:
             auto phase = online ? GetPhase(state) : mic_.Current(now);
             if (phase == Phase::Listening && now < msg.thinking_until)
                 phase = Phase::Connecting;
-            if (card_.Playing())
+            if (card_.Playing() || usb_.streams.Running())
                 phase = Phase::Speaking;
             if (event & Hold)
                 page_ = Page::Pet;
@@ -656,7 +755,8 @@ private:
                 if (sound >= 0)
                     card_.Toggle(Card::Action::Effect, Cue(sound));
             }
-            readings.audioBusy = ring_ >= 0 || card_.Busy() || mic_.Current(now) != Phase::Pet ||
+            readings.audioBusy = ring_ >= 0 || usb_.streams.Running() || card_.Busy() ||
+                                 mic_.Current(now) != Phase::Pet ||
                                  !Application::GetInstance().GetAudioService().IsPlaybackIdle();
             readings.online = online;
             readings.oled = bus_.Oled();

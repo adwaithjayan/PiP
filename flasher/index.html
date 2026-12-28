@@ -23,6 +23,7 @@
 <button data-id="lighting" data-icon="bulb">Lighting</button>
 <button data-id="clockPage" data-icon="clock">Clock &amp; weather</button>
 <button data-id="alarmPage" data-icon="bell">Alarms</button>
+<button data-id="musicPage" data-icon="music">My music</button>
 <button data-id="storage" data-icon="sd">MicroSD</button>
 <small>RESOURCES</small>
 <button data-id="start" data-icon="book">Setup guide</button>
@@ -73,7 +74,7 @@
 <div id="releaseList"></div></section>
 <details><summary>Verify the selected image</summary><p>PiP Studio checks every image against its release checksum before flashing. The website uses copies downloaded from GitHub Releases. The merged firmware starts at 0x0.</p><a id="binLink">Download .bin</a><p>SHA-256</p><code id="checksum"></code></details>
 </article>
-<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.4 Beta 1 for alarms and animated weather.</span> <button class="text" data-go="installPage">View firmware</button></div>
+<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.5 Beta 1 to stream your own music.</span> <button class="text" data-go="installPage">View firmware</button></div>
 <article id="dashboard" hidden>
 <section><h2>Device status</h2><p id="deviceInfo">Awaiting a USB connection</p><div id="metrics" class="metrics"></div></section>
 <section><h2>Quick controls</h2>
@@ -121,7 +122,7 @@
 <section><h2>Personal wake phrase</h2><p id="wakeInfo">Read your PiP to check training status.</p>
 <p>Pair PiP, wait for idle and press Teach. Say <strong id="wakeLabel">Hey PiP</strong> three times with pauses. Voice features stay on the device. This experimental detector can miss speech or wake by mistake. “Hi ESP” remains available.</p>
 <div class="actions"><button data-cmd="train">Teach</button><button data-cmd="forget">Forget phrase</button></div></section>
-<section><h2>Online assistant</h2><p>PiP sends voice chat and the wake label to XiaoZhi. Manage the cloud persona, language, voice and music service in <a href="https://xiaozhi.me/" target="_blank" rel="noopener">XiaoZhi</a>. Changing a nickname here leaves those settings alone.</p></section>
+<section><h2>Online assistant</h2><p>PiP sends voice chat and the wake label to XiaoZhi. Manage the cloud persona, language, voice and music service in <a href="https://xiaozhi.me/" target="_blank" rel="noopener">XiaoZhi</a>. With v1.5 you can route “play music” to your own tracks under My music. Changing a nickname leaves the cloud settings alone.</p></section>
 </article>
 <article id="lighting" hidden>
 <section><h2>Addressable lighting</h2><div class="fields"><label>Light intensity (%)<input id="brightness" type="number" min="5" max="100" required></label><label>External pixel count<input id="pixels" type="number" min="1" max="8" required></label></div>
@@ -194,8 +195,43 @@
 <div class="actions"><button type="button" class="primary saveAlarm">Save alarm</button><button type="button" class="tryAlarm">Test alarm</button><span class="alarmResult" role="status"></span></div>
 </section>
 </template>
+<article id="musicPage" hidden>
+<section id="streamNeeded"><h2>Personal music</h2><p>Connect a PiP running v1.5 Beta 1 to save your own tracks and stream them over Wi-Fi. You can still use MicroSD in pet-only mode.</p><button data-go="installPage">Choose firmware</button></section>
+<div id="streamControls" hidden>
+<section>
+<div class="row"><h2>My playlist</h2><span id="songCount"></span></div>
+<div class="now" id="onlinePlayer">
+<div class="row"><small id="streamState">STOPPED</small><span id="elapsed"></span></div>
+<strong id="streamTitle" aria-live="polite"></strong>
+<div class="actions">
+<button id="streamPrev">Previous</button><button class="primary" id="streamPlayPause">Play</button><button id="streamNext">Next</button><button id="streamStop">Stop</button>
+</div>
+</div>
+<p id="streamHelp"></p>
+<div id="streamTracks"></div>
+</section>
+<section>
+<h2>Add or replace a track</h2>
+<p>Use a direct HTTPS link to an MP3 or 16-bit PCM WAV you have permission to stream. The link must serve the audio file without a sign-in page or redirect.</p>
+<form id="songEditor" autocomplete="off">
+<div class="fields"><label>Playlist slot<select id="streamSlot"></select></label>
+<label>Track name<input type="text" id="streamName" required maxlength="36" autocomplete="off" placeholder="Up to 36 English characters"></label></div>
+<label>Direct audio link<input id="streamURL" type="url" required maxlength="384" spellcheck="false" autocomplete="off" placeholder="https://"></label>
+<p>PiP saves the link in flash. Keep passwords and access tokens out of it. Studio clears the link after saving. Only track names appear in the playlist.</p>
+<div class="actions"><button type="submit" id="storeTrack" class="primary">Save to playlist</button><span role="status" id="songResult"></span></div>
+</form>
+<details><summary>Where do I get a direct link?</summary><p>Put your own audio file on a web server or in cloud object storage that supports HTTPS. Copy the file URL. Check in a private browser window that it plays or downloads directly without signing in. Keep personal recordings private. A public URL can be opened by anyone who has it.</p><p>Use a stable HTTPS link on port 443, up to 384 characters. Links to music services, web players, folders and playlists are unsupported. Use a card reader and MicroSD for offline listening.</p></details>
+</section>
+<section><h2>Online playback</h2>
+<div class="fields"><label>Track order<select id="streamOrder"><option value="0">Play through once</option><option value="1">Repeat all</option><option value="2">Repeat track</option><option value="3">Shuffle</option></select></label></div>
+<label class="check"><input type="checkbox" id="streamVoice">Prefer my playlist when I say “play music”</label>
+<p>After waking PiP, try “play my music” or “play track two”. Voice requests go through XiaoZhi. PiP switches to your list when it recognizes one of these English transcripts. Other requests can still use the cloud music provider.</p>
+<div class="actions"><button id="applyStream">Save playback settings</button><span id="streamResult" role="status"></span></div>
+<p>Double-press Volume − to play or stop. During playback, tap Touch A to pause, double-press Volume + to skip or press Talk to go back. Stop playback before starting a conversation.</p></section>
+</div>
+</article>
 __GUIDE__
-<footer><span>PiP Studio · v1.4 Beta 1</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v1.5 Beta 1</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

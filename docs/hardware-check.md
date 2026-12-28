@@ -9,7 +9,7 @@ These are checks to run on a physical Waveshare ESP32-S3-Zero. The boxes represe
 - [ ] Keep the amplifier speaker terminals separate from ground. Leave the external strip disconnected for the first boot.
 - [ ] Save a flash backup in [PiP Studio](https://adwaithjayan.github.io/PiP/). Store it privately. Check the target version before confirming.
 
-## One test session for all six releases
+## One test session for all seven releases
 
 Start with the default pin map. In [PiP Studio](https://adwaithjayan.github.io/PiP/), choose each version in order. Back up first. When offered, **Update PiP** keeps compatible settings. **Install PiP** clears settings. Record the version and result for each row. Save custom pin changes until the last test so older versions can use the original wiring.
 
@@ -21,6 +21,7 @@ Start with the default pin map. In [PiP Studio](https://adwaithjayan.github.io/P
 | ☐ | [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | Diagnostics, nickname, calibration and `/PIP/MUSIC/START.WAV`. |
 | ☐ | [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | MP3, WAV, library order, pause, pet sounds and custom clips. |
 | ☐ | [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Preserved settings, scheduling, chime, alarm song, snooze and OLED motion. |
+| ☐ | [v1.5 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1) | Personal playlist, Wi-Fi playback, physical controls, voice handoff and offline fallback. |
 
 Run the detailed checks below on the newest build. Earlier firmware only includes the features available at its release.
 
@@ -59,6 +60,15 @@ Run the detailed checks below on the newest build. Earlier firmware only include
 - [ ] Try the personal wake phrase in quiet surroundings and check for false triggers during ordinary conversation. **Forget phrase** clears the trained pattern.
 - [ ] Try “Show the clock” and “Switch to pet mode” after waking the assistant. Confirm a normal reset restores Wi-Fi.
 - [ ] If weather is enabled, verify the temperature for the chosen location. No location is required for clock mode.
+
+## v1.5 personal playlist
+
+- [ ] After upgrading from v1.4, verify the nickname, pins, saved alarms and SD settings. Boot online. Check time and lower the speaker volume.
+- [ ] Save two direct HTTPS links to your own audio, one MP3 and one 16-bit PCM WAV. Keep USB connected for diagnostics. Play each and check sound, OLED title, elapsed time and dropouts.
+- [ ] Try tap to pause, double Volume + to skip, Talk for previous and double Volume − to stop. Test repeat and shuffle separately. Confirm the tracks survive a normal restart.
+- [ ] Enable voice preference. Wake PiP, say “Play my music” and check that a saved track starts. Stop and repeat with “Play track two”. Verify voice chat still works after stopping.
+- [ ] Try a missing file and confirm PiP remains responsive. Remove the test slot. Check a scheduled alarm interrupts the player and that pet-only boot still plays SD files.
+- [ ] When reporting problems, share only the format, displayed status and firmware version. Keep URLs, tokens, private audio and backups out of issues.
 
 ## Recovery
 
