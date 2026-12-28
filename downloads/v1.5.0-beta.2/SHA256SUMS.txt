@@ -1,0 +1,1 @@
+bdb5b7ed5ddeb43cef1f4518f32bce1007c40505ec43b3c5c8b78e49879c9678  Pip-S3-Zero.bin
