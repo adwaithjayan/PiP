@@ -1,0 +1,60 @@
+# PiP releases
+
+## v1.5.0-beta.3
+
+- Adjust raw microphone gain before clipping. Check clipped samples in Diagnostics. Test low-frequency filtering, WebRTC noise reduction and a Talk-only setting in USB Studio or Wi-Fi setup.
+- Control the external strip independently by voice, USB or phone. PiP also registers an external LED tool in the device session.
+- Tap both pads together for a hug. Directional swipes and single-pad strokes remain separate.
+- Prepare private drafts for four XiaoZhi tabs in Studio. An optional desktop helper fills supported visible form controls. Review and save in XiaoZhi. No live account access is included.
+- Hardware, heat, voice and SD tests remain open. The default stable firmware stays at v1.1.
+
+## v1.5.0-beta.2
+
+- Tap Touch A or use Record sample for each wake example. Quiet captures give retry feedback. PiP shows its own version at startup.
+- More English command variations select the clock, weather, lights or pet mode. A requested screen stays visible during speech. Shake for spirals and stars, tilt to move the eyes and look for the animated lost-connection symbol.
+- USB Studio can queue a preferred Wi-Fi network. The password-protected setup hotspot adds a mobile settings editor. Hold Talk when idle in pet mode to start Wi-Fi.
+- Touch B can use RX (GPIO44). GPIO43 remains reserved for boot output. The onboard light uses RGB order with independent enable. External pixels keep GRB.
+- Personal streaming is now opt-in. Double-tap Touch A while streaming to request a conversation. A short startup buffer for decoded speech helps absorb jitter. Physical audio stability, thermal behavior, Wi-Fi, microphone and SD checks remain pending.
+
+## v1.5.0-beta.1
+
+- Studio adds **My music**, with six saved direct HTTPS links and independent online playback preferences. The player reads MP3 and 16-bit PCM WAV audio in chunks without an SD card.
+- Play a specific slot, pause, skip, stop, repeat or shuffle. The OLED shows the title and playback status.
+- Recognized English requests such as “Play my music” and “Play track two” can select the personal playlist. XiaoZhi provides the speech transcript. The preference can be disabled.
+- Studio keeps links out of readback and profile exports. Private flash backups can include saved links.
+- Added host and browser tests for fragmented audio, invalid links, voice commands, switching tracks and older releases. S3 Wi-Fi, voice handoff and audio output still need hardware verification.
+
+## v1.4.0-beta.1
+
+- The OLED uses a swinging bell for alarms and the countdown, a moon for snooze, and animated weather scenes with daytime and nighttime variations.
+- Studio adds three weekly alarms with individual weekdays, times and sounds. Each slot saves separately from the hardware profile.
+- Choose a chime, numbered file or library track in pet-only mode. Tap to snooze for five minutes or press Talk to stop. Online audio alerts wait for idle.
+- Tests cover schedule boundaries, invalid time, track selection, USB fallback, OLED motion and upgrades from v1.3. Physical verification is pending. See the [combined checklist](docs/hardware-check.md).
+
+## v1.3.0-beta.1
+
+- Browse up to 96 microSD tracks from PiP Studio. Play MP3 and 16-bit PCM WAV files in pet-only mode with pause, skip, repeat and shuffle.
+- Use touch and physical buttons for transport controls. The OLED shows the track name or pause state.
+- Choose a built-in voice and volume for eight offline reactions. Override individual sounds with short WAV files in `/PIP/SOUNDS/`.
+- Keep v1.2 Beta 2 hardware settings and store audio preferences separately. Studio detects the two earlier beta protocols.
+- Host and browser tests cover file handling, library limits, playback controls and settings. Physical S3 verification is pending.
+
+## v1.2.0-beta.2
+
+- PiP Studio now has separate firmware, hardware, diagnostic and customization pages.
+- Versioned settings preserve the original pin map and add assistant nicknames, display configuration, audio limits, gesture timing and a nap delay. The browser checks the saved configuration and can export a JSON copy.
+- New tests cover nickname parsing, calibration bounds, settings migration, Web Serial and older firmware.
+- MicroSD checks report card space. An explicit action creates missing directories on FAT32. Playback checks /PIP/MUSIC/START.WAV first and then /LUMI.WAV.
+- This prerelease needs [hardware verification](docs/hardware-check.md).
+
+## v1.2.0-beta.1
+
+Added USB pin configuration, experimental personal wake detection, swipe gestures, clock, weather, voice commands and pet-only WAV playback.
+
+## v1.1
+
+Added onboard and optional case lighting with Mood, Status and Off modes.
+
+## v1.0
+
+Introduced the OLED pet, touch and motion input, a local timer, microphone playback and XiaoZhi conversations.
