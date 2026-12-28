@@ -18,5 +18,9 @@
   {
     "tag": "v1.3.0-beta.1",
     "sha256": "fa6b0c38e57c7043bd80a0fc76a9c14ad0c0369cbef15d14a6cfaec83385faf9"
+  },
+  {
+    "tag": "v1.4.0-beta.1",
+    "sha256": "27180b9c48d0120b385c0d369072fc754a6dcd90194335c9b00da3f217d67055"
   }
 ]

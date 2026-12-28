@@ -1,0 +1,65 @@
+# PiP hardware checks across all releases
+
+These are checks to run on a physical Waveshare ESP32-S3-Zero. The boxes represent work to verify on your own assembly.
+
+## Before connecting power
+
+- [ ] Verify 4 MB flash and 2 MB Quad PSRAM, a 128 × 64 I²C SSD1306, common ground and 3.3 V GPIO signals.
+- [ ] Compare every wire against the [default wiring table](../README.md#default-wiring) or your previously saved pin map.
+- [ ] Keep the amplifier speaker terminals separate from ground. Leave the external strip disconnected for the first boot.
+- [ ] Save a flash backup in [PiP Studio](https://adwaithjayan.github.io/PiP/). Store it privately. Check the target version before confirming.
+
+## One test session for all six releases
+
+Start with the default pin map. In [PiP Studio](https://adwaithjayan.github.io/PiP/), choose each version in order. Back up first. When offered, **Update PiP** keeps compatible settings. **Install PiP** clears settings. Record the version and result for each row. Save custom pin changes until the last test so older versions can use the original wiring.
+
+| Done | Version | Check on the S3-Zero |
+| --- | --- | --- |
+| ☐ | [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Face, touch, shake, countdown, microphone playback and Talk. |
+| ☐ | [v1.1](https://adwaithjayan.github.io/PiP/?version=v1.1) | Built-in RGB modes and optional external pixel. |
+| ☐ | [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Connect device, original pin map, clock, swipe and 24 kHz PCM `/LUMI.WAV`. |
+| ☐ | [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | Diagnostics, nickname, calibration and `/PIP/MUSIC/START.WAV`. |
+| ☐ | [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | MP3, WAV, library order, pause, pet sounds and custom clips. |
+| ☐ | [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Preserved settings, scheduling, chime, alarm song, snooze and OLED motion. |
+
+Run the detailed checks below on the newest build. Earlier firmware only includes the features available at its release.
+
+## Pet-only boot
+
+- [ ] Hold Talk while pressing RESET. Release Talk when the face appears. PiP should stay offline.
+- [ ] Use **Connect device** and open **Diagnostics**. Check for an OLED address and the optional MPU6050.
+- [ ] Test the OLED border and RGB sequence. Confirm the entire border is visible. If upside down, set **Rotate display 180°** in Hardware, save and restart.
+- [ ] Hold the touch pad for half a second and release. Check the hearts and pad reading. With both pads enabled, check a swipe in each direction.
+- [ ] Move the board gently with all wiring secured. Check the motion reading. Raise the threshold if small desk movements cause a dizzy face.
+- [ ] Lower the volume, test the speaker and record three seconds. In Diagnostics, reduce mic gain if the meter consistently reaches 100%. Record again after saving and restarting.
+- [ ] Use **Clock & weather** to sync time and select an offset. Double-press Volume + to cycle screens.
+- [ ] Enable microSD and restart offline with a FAT32 card. Check capacity before creating directories. Verify an unrelated test file is unchanged. Stop playback before powering down to remove the card.
+
+## v1.3 music and expressions
+
+- [ ] With SD disabled and the volume low, try Happy and Love under **Pet & touch** in pet-only mode. Change voice and volume in **MicroSD**, save sound settings and verify them after restarting.
+- [ ] On a FAT32 card, copy a known 24 kHz PCM WAV and a 44.1 kHz stereo MP3 into `/PIP/MUSIC/`. Put a third file in a subfolder. Use **Check card** and compare the list with the files.
+- [ ] Play both formats and check pitch, volume and dropouts. Tap to pause and resume. Double-press Volume + to skip, press Talk for the previous song and double-press Volume − to stop. Verify gestures return after stopping.
+- [ ] Change the order and check end-of-track behavior. A mic test should be unavailable during playback and available again after stop.
+- [ ] Test a short `/PIP/SOUNDS/LOVE.WAV` with a swipe or stroke. Check that a missing clip falls back to the built-in reaction. Try the five-minute timer with music stopped.
+- [ ] If a test fails, record the firmware version, file type, sample rate, wiring, OLED message and Studio card status. Keep personal files, credentials and flash backups private.
+
+## v1.4 alarms and OLED motion
+
+- [ ] Compare v1.3 and v1.4 nickname, calibration, SD and sound settings after an app-only upgrade. Confirm alarms start disabled on a fresh install.
+- [ ] Verify UTC offset, save any changes and restart. Sync the time. Set an alarm two minutes ahead with today selected. Check the swinging bell, clock, speaker and light if enabled.
+- [ ] Tap Touch A and check the sleeping moon. Confirm a single repeat after five minutes. Press Talk and verify the alarm stops. Check that it stays off for the rest of that minute.
+- [ ] Choose a library track while paused and save it to a second slot. Stop playback and use Test alarm. Try Studio snooze and cancel. Test the numbered alarm file option with and without the file. Confirm missing audio uses the chime.
+- [ ] Restart with the card in place, verify saved alarm choices and check the clock before rescheduling. Confirm timed ringing stops after a minute. Disable test alarms when finished.
+- [ ] Verify weather setup and offline animations. With Wi-Fi connected, enable weather and check the moving scene and temperature against local conditions. Check the countdown bell separately.
+
+## Network boot
+
+- [ ] Release Talk and reset. Use the temporary Wi-Fi password on the OLED if setup is needed. Check that voice chat works with Talk before teaching a new wake phrase.
+- [ ] Try the personal wake phrase in quiet surroundings and check for false triggers during ordinary conversation. **Forget phrase** clears the trained pattern.
+- [ ] Try “Show the clock” and “Switch to pet mode” after waking the assistant. Confirm a normal reset restores Wi-Fi.
+- [ ] If weather is enabled, verify the temperature for the chosen location. No location is required for clock mode.
+
+## Recovery
+
+If PiP becomes unreachable, close the serial monitor, hold BOOT, tap RESET and release BOOT. Reconnect using **Connect to flash**. A full installation clears stored settings. Disconnect power and restore default wiring before booting firmware that uses the original assignments. Never post a flash backup or pairing code in an issue.
