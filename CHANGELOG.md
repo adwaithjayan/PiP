@@ -1,5 +1,13 @@
 # PiP releases
 
+## v1.5.0-beta.2
+
+- Tap Touch A or use Record sample for each wake example. Quiet captures give retry feedback. PiP shows its own version at startup.
+- More English command variations select the clock, weather, lights or pet mode. A requested screen stays visible during speech. Shake for spirals and stars, tilt to move the eyes and look for the animated lost-connection symbol.
+- USB Studio can queue a preferred Wi-Fi network. The password-protected setup hotspot adds a mobile settings editor. Hold Talk when idle in pet mode to start Wi-Fi.
+- Touch B can use RX (GPIO44). GPIO43 remains reserved for boot output. The onboard light uses RGB order with independent enable. External pixels keep GRB.
+- Personal streaming is now opt-in. Double-tap Touch A while streaming to request a conversation. A short startup buffer for decoded speech helps absorb jitter. Physical audio stability, thermal behavior, Wi-Fi, microphone and SD checks remain pending.
+
 ## v1.5.0-beta.1
 
 - Studio adds **My music**, with six saved direct HTTPS links and independent online playback preferences. The player reads MP3 and 16-bit PCM WAV audio in chunks without an SD card.

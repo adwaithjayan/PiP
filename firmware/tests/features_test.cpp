@@ -43,7 +43,7 @@ static void Gestures() {
   assert(Command("Show the clock, please.") == Intent::Clock);
   assert(Command("Show weather") == Intent::Weather);
   assert(Command("Do not switch to pet mode.") == Intent::None);
-  assert(Command("What is the weather?") == Intent::None);
+  assert(Command("What is the weather?") == Intent::Weather);
 }
 static void Voice() {
   int16_t loud[160], silence[160]{};

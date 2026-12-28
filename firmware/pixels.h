@@ -17,7 +17,10 @@ public:
         led_strip_config_t strip{};
         strip.strip_gpio_num = pin;
         strip.max_leds = count_ = std::clamp(count, 1, 8);
-        strip.color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRB;
+        if (pin == STATUS_RGB)
+            strip.color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_RGB;
+        else
+            strip.color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRB;
         strip.led_model = LED_MODEL_WS2812;
         led_strip_rmt_config_t rmt{};
         rmt.resolution_hz = 10000000;

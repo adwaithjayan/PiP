@@ -19,6 +19,8 @@
 <p><b>Updating from an earlier version?</b> Use Save backup after connecting. A matching backup changes the button to Update PiP, which keeps device settings. If the button still says Install PiP, proceeding replaces the firmware and saved settings.</p>
 <p><b>Pet only.</b> Hold your external Talk button on GPIO1, tap RESET and release Talk when the face appears. PiP skips Wi-Fi and cloud activation until the next normal restart.</p>
 <p><b>Check audio offline.</b> In pet-only mode, hold Volume + for 1.5 seconds. Release it and speak when you see <b>MIC TEST</b>. PiP plays the three-second clip back through the speaker. This test runs in memory.</p>
+<h3>v1.5 Beta 2</h3><p>Hold Talk for just over two seconds when idle. From pet-only mode it starts Wi-Fi. From online mode it opens phone setup. Join the PiP hotspot with the code on screen and visit http://192.168.4.1. Use Device settings, then press RESET to apply changes.</p>
+<p>After saving an assistant name and restarting, choose Teach when online and idle. Tap Touch A or Record sample before each of three takes. Speak when REC appears. Watch the OLED for retry feedback. Touch B can use RX (GPIO44) with a 3.3 V TTP223. Leave TX free.</p>
 <h3>For voice conversations</h3>
 <ol>
 <li>Reset with Talk released. On first boot, look for <b id="ssid">Pip-XXXX</b> and a temporary 12-digit Wi-Fi password on the OLED. Press Talk or double-tap the touch pad to bring the setup screen back.</li>
@@ -38,7 +40,7 @@
 <p>A swinging bell and blinking light signal the alarm. Tap to snooze for five minutes or press Talk to stop. Each alarm stops after a minute. In pet-only mode, use a song from MicroSD or the numbered files in /PIP/ALARMS/. Missing files use the built-in chime. Online mode sounds an alert when idle.</p>
 <p>Enable weather, enter city coordinates and connect to Wi-Fi. The OLED shows the current temperature and an animated sun, moon, clouds, fog, rain, snow or lightning. Open-Meteo supplies the weather and daylight information.</p>
 <h3>v1.5 personal music</h3>
-<p>Open My music and save up to six direct HTTPS audio links. Use MP3 or 16-bit PCM WAV files you have permission to stream. PiP reads the files over Wi-Fi, so the USB connection can be removed if another power supply keeps PiP running. The URLs are stored on the board and may be in full flash backups.</p>
+<p>In Beta 2, enable Wi-Fi playback in My music first. Save up to six direct HTTPS audio links. Use MP3 or 16-bit PCM WAV files you have permission to stream. PiP reads the files over Wi-Fi, so the USB connection can be removed if another power supply keeps PiP running. The URLs are stored on the board and may be in full flash backups.</p>
 <p>When online and idle, double-press Volume − to start or stop. Tap Touch A to pause or resume, double-press Volume + for the next track and press Talk for the previous one. A voice conversation or scheduled alarm stops the stream. In pet-only mode the same controls use the SD card.</p>
 <p>With voice preference enabled and a track saved, wake PiP and try “Play my music” or “Play track two”. XiaoZhi processes speech online. Matching English commands switch to the saved playlist. Other music requests may still play through the provider.</p>
 <h3>Pet controls</h3><table><tbody><tr><td>Tap the pad</td><td>Cycle through a grin, hearts, a wink and surprise. Gestures also wake the sleeping face.</td></tr>

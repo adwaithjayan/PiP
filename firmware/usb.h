@@ -9,6 +9,7 @@
 #include "alarm_service.h"
 #include "config.h"
 #include "media.h"
+#include "preferences.h"
 #include "settings.h"
 #include "streaming.h"
 #include "voice.h"
@@ -28,7 +29,11 @@ enum Control : unsigned {
     TestLight = 1 << 22,
     TestSpeaker = 1 << 23,
     CheckCard = 1 << 24,
-    MakeFolders = 1 << 25
+    MakeFolders = 1 << 25,
+    RecordTake = 1 << 26,
+    CancelTeach = 1 << 27,
+    GoOnline = 1 << 28,
+    OpenWifi = 1 << 29
 };
 // The USB task takes peaks between polls. Audio and I2C stay in their owning tasks.
 struct Readings {
@@ -45,6 +50,7 @@ inline Readings readings;
 class Usb {
 public:
     Streams streams;
+    std::atomic<bool> onboard{true}, streaming{false};
     AlarmService alarms;
     std::atomic<unsigned> actions{0};
     std::atomic<bool> local{false}, ready{false};
@@ -54,6 +60,11 @@ public:
         card_->Init();
         alarms.Init();
         streams.Init();
+        Switches prefs;
+        if (LoadRecord("switches", prefs) && prefs.Valid()) {
+            onboard = prefs.onboard;
+            streaming = prefs.streaming;
+        }
         local = offline;
         if (!usb_serial_jtag_is_driver_installed()) {
             usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
@@ -68,17 +79,18 @@ public:
     }
 
 private:
+    std::mutex settings_lock_;
     Card* card_ = nullptr;
     int start_ = -1;
     bool changed_ = false;
     Profile saved_{};
-    void Reply(const char* result, int id) {
+    void Reply(const char* result, int id, char* mobile = nullptr, size_t cap = 0) {
         auto root = cJSON_CreateObject();
         if (!root)
             return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "1.5.0-beta.1");
+        cJSON_AddStringToObject(root, "version", "1.5.0-beta.2");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
@@ -86,6 +98,10 @@ private:
         cJSON_AddBoolToObject(root, "pending", changed_);
         cJSON_AddBoolToObject(root, "trained", PersonalVoice().Ready());
         cJSON_AddNumberToObject(root, "step", PersonalVoice().Step());
+        cJSON_AddNumberToObject(root, "frames", PersonalVoice().Frames());
+        cJSON_AddStringToObject(root, "takeNote", PersonalVoice().Note());
+        cJSON_AddBoolToObject(root, "onboard", onboard.load());
+        cJSON_AddBoolToObject(root, "streaming", streaming.load());
         auto pins = cJSON_AddArrayToObject(root, "config");
         Profile cfg = changed_ ? saved_ : Active();
         if (!changed_)
@@ -98,6 +114,12 @@ private:
 #define PIP_FIELD(key, initial, low, high) cJSON_AddNumberToObject(profile, #key, cfg.key);
 #include "profile_fields.inc"
 #undef PIP_FIELD
+        if (mobile) {
+            if (!cJSON_PrintPreallocated(root, mobile, cap, false))
+                mobile[0] = 0;
+            cJSON_Delete(root);
+            return;
+        }
         auto live = cJSON_AddObjectToObject(root, "live");
         cJSON_AddNumberToObject(live, "oled", readings.oled.load());
         cJSON_AddBoolToObject(live, "imu", readings.imu.load());
@@ -121,7 +143,7 @@ private:
         start_ = -1;
         alarms.Report(root);
         streams.Report(root);
-        char line[3584] = "\n@PIP ";
+        char line[4096] = "\n@PIP ";
         if (cJSON_PrintPreallocated(root, line + 6, sizeof(line) - 8, false)) {
             size_t size = strlen(line);
             line[size++] = '\n';
@@ -132,7 +154,7 @@ private:
     static bool Integer(cJSON* v) {
         return cJSON_IsNumber(v) && double(v->valueint) == v->valuedouble;
     }
-    const char* Save(cJSON* root) {
+    const char* Save(cJSON* root, bool phone = false) {
         auto schema = cJSON_GetObjectItemCaseSensitive(root, "schema");
         if (!Integer(schema) || schema->valueint != Profile::Schema)
             return "unsupported settings schema";
@@ -162,6 +184,12 @@ private:
 #undef PIP_FIELD
         if (!c.Valid())
             return "unsafe pin map or calibration";
+        if (phone) {
+            auto old = changed_ ? saved_ : Active();
+            for (int i = 0; i < 18; i++)
+                if (c.pins[i] != old.pins[i])
+                    return "pin changes need USB";
+        }
         if (!SaveRecord("profile2", c))
             return "storage error";
         Settings("pip", true).SetBool("case_led", c.pins[Options::Extra]);
@@ -182,6 +210,25 @@ private:
             auto field = cJSON_GetObjectItemCaseSensitive(root, key);
             return Integer(field) ? field->valueint : -1;
         };
+        if (cmd == "wifi") {
+            auto name = cJSON_GetObjectItemCaseSensitive(root, "ssidHex");
+            auto key = cJSON_GetObjectItemCaseSensitive(root, "passHex");
+            NetworkChoice choice{};
+            if (!cJSON_IsString(name) || !cJSON_IsString(key) ||
+                !choice.Set(name->valuestring, key->valuestring))
+                return "check the Wi-Fi name and password length";
+            return SaveRecord("nextWifi", choice) ? "ok" : "storage error";
+        }
+        if (cmd == "switches") {
+            Switches prefs{number("onboard"), number("streaming")};
+            if (!prefs.Valid() || !SaveRecord("switches", prefs))
+                return "could not save switches";
+            onboard = prefs.onboard;
+            streaming = prefs.streaming;
+            if (!streaming)
+                streams.Stop();
+            return "ok";
+        }
         if (cmd == "streamSave") {
             auto title = cJSON_GetObjectItemCaseSensitive(root, "title");
             auto url = cJSON_GetObjectItemCaseSensitive(root, "url");
@@ -198,6 +245,8 @@ private:
             return "ok";
         }
         if (cmd == "streamPlay") {
+            if (!streaming)
+                return "enable Wi-Fi playback in My music";
             int slot = number("slot");
             if (local || !ready || PersonalVoice().Step() ||
                 (readings.audioBusy && !streams.Running()))
@@ -290,7 +339,21 @@ private:
             timeval tv{static_cast<time_t>(v->valuedouble), 0};
             return settimeofday(&tv, nullptr) == 0 ? "ok" : "clock error";
         }
-        if (cmd == "clock")
+        if (cmd == "record") {
+            if (!PersonalVoice().Step() || PersonalVoice().Frames() >= 0)
+                return "choose Teach and wait for the prompt";
+            actions.fetch_or(RecordTake);
+        } else if (cmd == "cancelTeach")
+            actions.fetch_or(CancelTeach);
+        else if (cmd == "online") {
+            if (!local || changed_ || readings.audioBusy)
+                return "stop playback and apply pending settings first";
+            actions.fetch_or(GoOnline);
+        } else if (cmd == "setup") {
+            if (local || !ready || readings.audioBusy || PersonalVoice().Step())
+                return "wait for online idle";
+            actions.fetch_or(OpenWifi);
+        } else if (cmd == "clock")
             actions.fetch_or(ClockPage);
         else if (cmd == "weather")
             actions.fetch_or(WeatherPage);
@@ -322,6 +385,33 @@ private:
             return "unknown action";
         return "ok";
     }
+
+public:
+    // Only the password-protected setup AP can call this restricted endpoint.
+    bool Mobile(const char* input, char* out, size_t cap) {
+        std::lock_guard guard(settings_lock_);
+        int depth = 0;
+        for (auto p = input; *p; p++) {
+            if (*p == '[' || *p == '{')
+                depth++;
+            if (*p == ']' || *p == '}')
+                depth--;
+            if (depth < 0 || depth > 3 || *p == 92)
+                return false;
+        }
+        auto json = cJSON_ParseWithOpts(input, nullptr, true);
+        auto field = cJSON_GetObjectItemCaseSensitive(json, "cmd");
+        std::string_view cmd = cJSON_IsString(field) ? field->valuestring : "";
+        const char* result = cmd == "read"       ? "ok"
+                             : cmd == "save"     ? Save(json, true)
+                             : cmd == "switches" ? Handle(json)
+                                                 : "USB required";
+        Reply(result, 0, out, cap);
+        cJSON_Delete(json);
+        return *out != 0;
+    }
+
+private:
     void Loop() {
         char line[1024];
         size_t used = 0;
@@ -354,8 +444,10 @@ private:
                     }
                     auto json = safe ? cJSON_ParseWithOpts(line + 5, nullptr, true) : nullptr;
                     auto id = cJSON_GetObjectItemCaseSensitive(json, "id");
-                    if (Integer(id))
+                    if (Integer(id)) {
+                        std::lock_guard guard(settings_lock_);
                         Reply(Handle(json), id->valueint);
+                    }
                     cJSON_Delete(json);
                 }
                 used = 0;

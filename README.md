@@ -4,11 +4,12 @@
 
 PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, stroke the touch pad for hearts, or shake the board to make PiP dizzy. The face, timer, microphone test and microSD playback work offline. Pair with XiaoZhi for online conversations.
 
-**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.5 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
+**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.5 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.2) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
 
 | Firmware | What you get | Merged firmware |
 | --- | --- | --- |
 | [v1.1 · stable](https://adwaithjayan.github.io/PiP/?version=v1.1) | The original pet and RGB feedback. Default on the website | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.1/Pip-S3-Zero.bin) |
+| [v1.5 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.2) | Tap-to-record training, phone settings, voice screens, animated motion, light controls and RX option | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.2/Pip-S3-Zero.bin) |
 | [v1.5 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1) | Personal HTTPS playlist, music controls and English voice requests | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.5.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Scheduled alarms with SD songs, animated bell and weather scenes | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.4.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | Offline MP3 and WAV library, playback controls and custom pet sounds | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.3.0-beta.1/Pip-S3-Zero.bin) |
@@ -16,7 +17,7 @@ PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, 
 | [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Custom pins, personal wake phrase, clock, weather and WAV playback | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Original expressions, gestures, voice chat and timer | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.0/Pip-S3-Zero.bin) |
 
-v1.5 Beta 1 has passed software tests. Physical verification on the S3-Zero is pending. Save a backup first and lower the speaker volume before testing.
+**v1.5 Beta 2 is a test release.** See the [focused retest](docs/hardware-check.md). Wake accuracy, speech playback, Wi-Fi setup and SD playback still need verification on hardware. If the board or amplifier becomes unusually hot, disconnect power. Check the supply, wiring and speaker load before reconnecting.
 
 ## Flash over USB
 
@@ -44,14 +45,16 @@ Disconnect all power before wiring. Use the printed GPIO numbers, 3.3 V signals 
 | Normally open buttons | Talk 1, Volume + 10, Volume − 11 | Other side of each to GND |
 | Built-in RGB | 21 | Available from v1.1 |
 | Optional WS2812B | 13 | Through a 5 V 74AHCT125 with its output enabled, then 330 Ω in series to DIN |
-| Optional second TTP223 | OUT 18 | Same as first pad, beside it. Beta only |
+| Optional second TTP223 | OUT 18 or RX (GPIO44) | Same as first pad. RX needs v1.5 Beta 2 and a free UART RX pin |
 | Optional SPI microSD | SCK 14, MOSI 15, MISO 16, CS 17 | 3.3 V breakout with pull-ups. Beta only |
 
 Use a stable power supply for the amplifier. Power an external strip from an adequate separate 5 V supply. Share ground and keep external 5 V isolated from USB power and GPIO. Enable the case light in USB settings on the beta or triple-press Volume − in pet-only mode on v1.1 and later. Hold Volume − for 1.5 seconds to cycle through Mood, Status and Off.
 
+For Touch B, select **Hardware → Touch B → RX · GPIO 44** and enable two pads under **Pet & touch**. Confirm the map and save. Disconnect power before moving the TTP223 OUT wire. Use 3.3 V for VCC. Disconnect any UART adapter. TX (GPIO43) sends boot logs and stays reserved. The native USB port works with this change. See [Waveshare’s pin reference](https://www.waveshare.com/wiki/ESP32-S3-Zero). Change back to GPIO18 and check all wiring before downgrading.
+
 ## Using PiP
 
-- **Offline pet** — Hold the external Talk switch while resetting, then release it once the face appears. Tap for an expression, double-tap for hearts, triple-tap for a five-minute timer or hold for a nap. Hold Volume + to record and play a short microphone test. A normal reset restores network operation.
+- **Offline pet** — Hold the external Talk switch while resetting, then release it once the face appears. Tap for an expression, double-tap for hearts, triple-tap for a five-minute timer or hold for a nap. Hold Volume + to record and play a short microphone test. In Beta 2, stop any audio and hold Talk for just over two seconds to start networking without resetting. A normal reset also restores network operation.
 - **Voice chat** — Reset normally. Join the displayed PiP-XXXX (Lumi-XXXX on v1.2 Beta 1) hotspot with its temporary password. Open [192.168.4.1](http://192.168.4.1) and set up 2.4 GHz Wi-Fi. Pair at [xiaozhi.me](https://xiaozhi.me/) with the code on the OLED. Set the agent name and English voice there. Use **Hi ESP**, the Talk button or a double-tap. Voice conversations are processed online.
 
 ## PiP Studio
@@ -75,11 +78,19 @@ Use a stable power supply for the amplifier. Power an external strip from an ade
 
 After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. v1.3 through v1.5 share the hardware profile with v1.2 Beta 2 and can import the v1.2 Beta 1 pins. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
 
+### Wi-Fi and phone settings in Beta 2
+
+- **USB** — In Overview, enter the 2.4 GHz network name and password under Change Wi-Fi. Use a trusted USB connection. Press **Save Wi-Fi to PiP**, then reset normally. PiP tries the new network first if visible. This queues credentials without testing them. Re-entering a name replaces its password. PiP can fall back to another saved network.
+- **Phone** — When PiP is online and idle, hold Talk for just over two seconds or choose **Open phone setup** in Overview. Chat pauses. Join the temporary PiP hotspot with the password on the OLED. Stay connected even if the phone reports no internet. Open **http://192.168.4.1** in the phone browser. Tap Talk to redisplay the code if needed.
+- **Device settings** edits nickname, first screen, time zone, contrast, sleep delay, volume limit, pet sounds, lights and personal streaming. Press RESET after saving to apply the profile. Use USB for pin changes, training and advanced controls. Use one editor at a time. The temporary portal uses HTTP on the password-protected setup network. Close setup when done.
+- To **test a new network** before saving it, use Connect to Wi-Fi on the same phone page. Keep passwords, flash backups and private URLs out of reports.
+- **Lighting** lets you disable the onboard RGB separately. Save the external strip setting in your profile, then restart. Try “Red lights”, “Green lights”, “Blue lights”, “Pulse lights”, “Lights off” or “Automatic lights”. These temporary overrides affect enabled lights and clear after reset or cycling the light mode.
+
 ### Assistant and gestures
 
-PiP is the device name. The assistant nickname defaults to PiP on a fresh installation. Use **Assistant** to choose a name such as Lumi. After saving and restarting, pair the board, wait for it to be idle and press **Teach**. Say “Hey Lumi” three times, watching the OLED and pausing between samples. Renaming alone does not retrain the detector. The board stores local voice features and keeps “Hi ESP” available. This experimental feature may miss a phrase or wake by mistake.
+PiP is the device name. The assistant nickname defaults to PiP on a fresh installation. Use **Assistant** to choose a name such as Lumi. After saving and restarting, pair the board, wait for it to be idle and press **Teach**. In Beta 2, tap Touch A or **Record sample** and say “Hey Lumi” immediately when REC appears. Wait for the take to finish (about two seconds). Repeat for three accepted takes. A quiet or mismatched take can be retried. Cancel training keeps the previous phrase. Renaming alone does not retrain the detector. The board stores local voice features and keeps “Hi ESP” available. This experimental feature may miss a phrase or wake by mistake.
 
-After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on English transcripts returned by XiaoZhi. Online conversations and the wake label can go to XiaoZhi. XiaoZhi manages the cloud voice and persona. Use **My music** to give your own playlist priority for supported English music commands.
+After waking the assistant, try “Show the clock”, “Show weather”, “Show your face” or “Switch to pet mode”. The firmware acts on English transcripts returned by XiaoZhi. Beta 2 keeps a requested clock or weather page visible during the spoken reply. A shake spins the eyes and a tilt shifts the gaze. An animated crossed Wi-Fi symbol indicates a lost connection. Online conversations and the wake label can go to XiaoZhi. XiaoZhi manages the cloud voice and persona. Use **My music** to give your own playlist priority for supported English music commands.
 
 By default, touch the first pad for half a second and release for hearts. A single digital TTP223 measures contact time. For directional swipes, enable the second pad and sweep over both within 370 ms. The timing is adjustable. Touch sensitivity itself depends on the module.
 
@@ -108,8 +119,10 @@ Each enabled alarm repeats weekly on the selected days. Simultaneous slots ring 
 
 ### Personal music over Wi-Fi
 
+Beta 2 starts with personal Wi-Fi playback off, including after updating from Beta 1. Saved titles and links stay on the device. Enable **Allow personal Wi-Fi playback** under My music to use this section. Double-tap Touch A during streaming to stop the track and request voice chat. A single tap still pauses. XiaoZhi handles its own catalog and online audio separately. Its agent settings determine whether its music service is available. The S3 has no Bluetooth Classic A2DP sink.
+
 1. Put MP3 or 16-bit PCM WAV files you have permission to stream on your own HTTPS file server or cloud object storage. Use the direct file URL. In a private browser window, check that it serves the file without a login, redirect or player page. Public links can be opened by others. Keep private recordings off public hosts.
-2. In [PiP Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.1), use **Connect device → My music**. Choose one of six slots, enter a short title, paste the URL and choose **Save to playlist**. There is no need to restart. Stop streaming before replacing or removing tracks.
+2. In [PiP Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.2), use **Connect device → My music**. Choose one of six slots, enter a short title, paste the URL and choose **Save to playlist**. There is no need to restart. Stop streaming before replacing or removing tracks.
 3. Boot normally and wait until PiP is online and idle. Select a track or press **Play** to start at the first occupied slot. Try pause, previous, next and stop. Choose play through, repeat all, repeat track or shuffle and save playback settings. The OLED shows the track name and moving bars.
 4. To start by voice, leave **Prefer my playlist** enabled, wake PiP and say “Play my music”, “Play music” or “Play track two”. Track numbers refer to slots 1–6. XiaoZhi still receives the voice request. PiP waits for a matching English transcript and an idle speaker before starting your playlist. The server may begin a reply first. Other requests, including arbitrary song titles, can still use the provider. The buttons and Studio select your music directly.
 5. Double-press Volume − to start or stop. Tap Touch A to pause or resume, double-press Volume + for next and press Talk for previous. Voice activity, a scheduled alarm or a Wi-Fi disconnect can stop playback. To listen without Wi-Fi, reboot in pet-only mode with your microSD card.

@@ -7,7 +7,14 @@ const options=['pixels','brightness','extra','sd','second','zone','weather','lat
 const bounds=[[1,8],[5,100],[0,1],[0,1],[0,1],[-720,840],[0,1],[-9000,9000],[-18000,18000],[0,2]];
 const cardStates=['Idle','Playing','Card error','Check audio file','Checking','Card ready','Folders ready','Folder error','No tracks','Pet sound'];
 let device=null,port=null,reader,writer,reading,exchange,pollTimer,sequence=0,opening=false,closing=false,dirty=false,saving=false;
-let legacy=false;
+let legacy=false,rxAllowed=false;
+function allowRX(enabled){
+  rxAllowed=enabled;
+  const s=pinSelects[17];
+  const opt=s.querySelector('option[value="44"]');
+  if(enabled&&!opt)s.add(new Option('RX · GPIO 44',44));
+  if(!enabled&&opt)opt.remove();
+}
 function note(msg,fail=false){
   $('usbstatus').hidden=!msg;
   $('usbstatus').textContent=msg;
@@ -26,7 +33,7 @@ function drawMap(){
     row.className='wire';
     row.style.setProperty('--wire',['#1b8067','#cb7439','#4273a2','#8875b1'][i%4]);
     row.innerHTML='<span></span><i></i><span></span>';
-    row.firstChild.textContent='GPIO '+select.value;
+    row.firstChild.textContent=select.value==='44'?'RX · 44':'GPIO '+select.value;
     row.lastChild.textContent=pinNames[i];
     $('wiring').append(row);
   }
@@ -41,7 +48,10 @@ const pinSelects=pinNames.map((name,i)=>{
   select.onchange=()=>{
     const other=pinSelects.find(el=>el!==select&&el.value===select.value);
     if(other){
-      other.value=select.dataset.value;
+      // RX belongs exclusively to Touch B. Keep the 1–18 map unique when
+      // swapping back from RX with a pin already in use.
+      const unused=defaults.slice(0,18).find(v=>!pinSelects.some(el=>Number(el.dataset.value)===v));
+      other.value=select.dataset.value==='44'?String(unused):select.dataset.value;
       other.dataset.value=other.value;
       note('Swapped '+name+' and '+pinNames[pinSelects.indexOf(other)]+'. Check both wires.');
     }
@@ -61,7 +71,7 @@ for(const [key,[,low,high]] of Object.entries(fields)){
 function validate(config,profile){
   if(!Array.isArray(config)||config.length!==28||!config.every(Number.isInteger))throw Error('Expected 28 whole-number settings.');
   const pins=config.slice(0,18);
-  if(pins[2]!==3||new Set(pins).size!==18||pins.some(v=>v<1||v>18))throw Error('Duplicate or reserved pin.');
+  if(pins[2]!==3||new Set(pins).size!==18||pins.some((v,i)=>!(rxAllowed&&i===17&&v===44)&&(v<1||v>18)))throw Error('Duplicate or reserved pin.');
   bounds.forEach(([low,high],i)=>{if(config[i+18]<low||config[i+18]>high)throw Error('Invalid '+options[i]);});
   if(legacy)return;
   if(!profile||typeof profile.name!=='string'||profile.name.length>16||!/^[a-z]+( [a-z]+)*$/i.test(profile.name))throw Error('Use 1–16 letters and single spaces for the assistant name.');
@@ -382,12 +392,12 @@ function streamState(data,first){
     streamChange();
   }
   const active=s.state===1||s.state===2, count=s.titles.filter(Boolean).length;
-  const available=!data.local&&data.ready&&!data.step&&!data.pending&&(!data.live.busy||active);
+  const available=data.streaming!==false&&!data.local&&data.ready&&!data.step&&!data.pending&&(!data.live.busy||active);
   $('songCount').textContent=count+' of '+s.titles.length+' slots';
   $('streamState').textContent=s.paused?'PAUSED':streamLabels[s.state]||'STOPPED';
   $('streamTitle').textContent=active?s.titles[s.index]||'Opening track…':count?'Your music':'Add your first track';
   $('elapsed').textContent=active?Math.floor(s.seconds/60)+':'+String(s.seconds%60).padStart(2,'0'):'';
-  $('streamHelp').textContent=data.local?'Restart normally with Wi-Fi to stream. You can save tracks while offline.':
+  $('streamHelp').textContent=data.streaming===false?'Enable Wi-Fi playback above to start a track.':data.local?'Restart normally with Wi-Fi to stream. You can save tracks while offline.':
     !available?'Wait for PiP to be online and idle.':streamMessages[s.state]||'';
   $('streamPlayPause').textContent=active?(s.paused?'Resume':'Pause'):'Play';
   $('streamPlayPause').disabled=!active&&(!available||!count);
@@ -429,9 +439,40 @@ $('songEditor').onsubmit=async e=>{
   if(next>=0)$('streamSlot').value=String(next);
   message.textContent='Saved in slot '+(slot+1)+'.';
 };
+const hex=value=>Array.from(new TextEncoder().encode(value),n=>n.toString(16).padStart(2,'0')).join('');
+$('networkSave').onclick=async()=>{
+ const ssidHex=hex($('networkName').value),passHex=hex($('networkKey').value);
+ const result=$('networkResult');
+ if(!ssidHex||ssidHex.length>64||passHex.length>126||(passHex.length&&passHex.length<16)){
+   result.textContent='Use a 1–32 byte name and an 8–63 byte password, or leave it empty for an open network.';return;
+ }
+ if(!passHex&&!confirm('Save an open network without a password?'))return;
+ $('networkSave').disabled=true;
+ try{
+   const r=await control('wifi',{ssidHex,passHex});
+   result.textContent=r?'Saved. Press RESET with Talk released to try this network.':'Could not save. Check the USB connection.';
+ }finally{$('networkKey').value='';$('networkSave').disabled=false;}
+};
+for(const id of ['onboardLight','streamAllowed']){
+ $(id).oninput=e=>e.stopPropagation();
+ $(id).onchange=async()=>{
+  const change=Number($(id).checked);
+  $(id).disabled=true;
+  const cfg={onboard:Number(device.onboard),streaming:Number(device.streaming)};
+  cfg[id==='onboardLight'?'onboard':'streaming']=change;
+  const reply=await control('switches',cfg);
+  $(id).disabled=false;
+  if(device)state(reply||device);
+ };
+}
 function state(data){
   const first=!device;
   device=data;
+  const b2=typeof data?.onboard==='boolean';
+  for(const el of document.querySelectorAll('[data-b2]'))el.hidden=!b2;
+  if(!data){$('networkKey').value=$('networkName').value=$('networkResult').textContent='';allowRX(false);}
+  if(b2){$('onboardLight').checked=data.onboard;$('streamAllowed').checked=data.streaming;}
+
   playerState(data,first);
   alarmState(data,first);
   streamState(data,first);
@@ -441,6 +482,9 @@ function state(data){
   const mode=data?.local?'Pet only':data?.ready?'Online and idle':'Connecting or busy';
   $('deviceInfo').textContent=data?'PiP '+data.version+' · '+mode:'Awaiting a USB connection';
   $('wakeInfo').textContent=data?(data.step?'Say your phrase · '+data.step+' of 3':data.trained?'Personal phrase saved':'Hi ESP only'):'Connect PiP to check training status.';
+  if(b2&&data.step){
+    $('wakeInfo').textContent='Sample '+data.step+' of 3 · '+(data.frames>=0?'Recording '+Math.round(data.frames/210*100)+'%':data.takeNote||'Tap to record');
+  }else if(b2&&data.takeNote==='TRAINING STOPPED')$('wakeInfo').textContent='Training stopped. Wait for idle and choose Teach again.';
   $('wakeLabel').textContent='Hey '+(data?.profile?.name||(legacy?'Lumi':'PiP'));
   metrics('metrics',{'Wi-Fi':live.rssi!=null?live.rssi+' dBm':data?.local?'Offline':null,'Internal RAM free':memory(live.heap),'PSRAM free':memory(live.psram),'Volume':live.volume!=null?live.volume+'%':null,'RGB mode':['Mood','Status','Off'][live.light],'Personal phrase':data?(data.trained?'Saved':'Unset'):null});
   metrics('inputs',{'OLED':live.oled?'0x'+live.oled.toString(16).toUpperCase():data?.live?'No response':null,'MPU6050':data?.live?(live.imu?'Detected':'No response'):null,'Touch since last poll':['Idle','Pad A','Pad B','Both pads'][live.touch]});
@@ -456,6 +500,10 @@ function state(data){
     const test=['display','led','speaker','mic','check','prepare'].includes(cmd);
     const stop=cmd==='music'&&live.card===1;
     b.disabled=!data||saving||(legacy&&test)||
+      (cmd==='online'&&(!data.local||data.pending||live.busy||dirty))||
+      (cmd==='setup'&&(data.local||!data.ready||data.step||live.busy||dirty||data.pending))||
+      (cmd==='record'&&(!data.step||data.frames>=0))||
+      (cmd==='cancelTeach'&&!data.step)||
       (cmd==='train'&&([1,2].includes(data.stream?.state)||!data.ready||data.step||data.pending))||
       (cmd==='pet'&&(data.local||data.pending||dirty||songDirty()||alarmDirty()||audioDirty))||
       (['mic','speaker'].includes(cmd)&&(!data.local||live.busy))||
@@ -557,6 +605,7 @@ $('configConnect').onclick=async()=>{
       if(!e.message.startsWith('No response'))throw e;
       legacy=true;data=await send('read');
     }
+    allowRX(typeof data.onboard==='boolean');
     validate(data.config,data.profile);
     loadLayout(data.config,data.profile);
     opening=false;state(data);connected();
@@ -623,12 +672,12 @@ $('load').onchange=async()=>{
 for(const btn of document.querySelectorAll('[data-cmd]')){
   btn.onclick=async()=>{
     const cmd=btn.dataset.cmd;
-    const warning={prepare:'Create missing folders on the inserted card?',forget:'Erase the trained wake phrase?',pet:'Restart offline until the next reset?'}[cmd];
+    const warning={setup:'Pause chat and open the private PiP hotspot?',prepare:'Create missing folders on the inserted card?',forget:'Erase the trained wake phrase?',pet:'Restart offline until the next reset?'}[cmd];
     if(warning&&!confirm(warning))return;
     try{
       const reply=await request(cmd,cmd==='sync'?{utc:Math.floor(Date.now()/1000)}:{});
       state(reply);
-      note(({sync:'Clock synced.',train:'Watch the OLED and pause between examples.',forget:'Check the OLED for confirmation.',music:'Check the card status and OLED.',pet:'Restarting offline.',mic:'Speak now for three seconds, then listen for playback.',display:'Check the OLED for stripes.',led:'Check for red, green and blue.',speaker:'Listen for the speaker test.',prepare:'Check the card status for confirmation.',check:'Reading card information…'})[cmd]||'Display command sent.');
+      note(({online:'Connecting to saved Wi-Fi…',setup:'Join the PiP network shown on the OLED.',record:'Speak when REC appears on PiP.',cancelTeach:'Training cancelled.',sync:'Clock synced.',train:'Watch the OLED and pause between examples.',forget:'Check the OLED for confirmation.',music:'Check the card status and OLED.',pet:'Restarting offline.',mic:'Speak now for three seconds, then listen for playback.',display:'Check the OLED for stripes.',led:'Check for red, green and blue.',speaker:'Listen for the speaker test.',prepare:'Check the card status for confirmation.',check:'Reading card information…'})[cmd]||'Display command sent.');
     }catch(e){note(e.message,true);}
   };
 }

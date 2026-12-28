@@ -57,6 +57,10 @@ public:
     // Negative codes distinguish missing setup, offline, loading and failed requests.
     enum { Disabled = -4, Offline = -3, Loading = -2, Missing = -1 };
     static void Weather(Frame& f, int64_t ms, int code, int temp, bool day) {
+        if (code == Offline || code == Missing) {
+            f.Lost(ms);
+            return;
+        }
         int x = 33 + Wave(ms / 170) / 2, y = 26 + Wave(ms / 140) / 4;
         const bool storm = code >= 95,
                    snow = (code >= 71 && code <= 77) || (code >= 85 && code <= 86);

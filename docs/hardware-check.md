@@ -1,4 +1,18 @@
-# PiP hardware checks across all releases
+# PiP v1.5 Beta 2 retest
+
+Use [Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.5.0-beta.2) on the Waveshare ESP32-S3-Zero. Test this build only. Save a private backup before flashing. Choose Update PiP if offered. Install PiP clears settings. Read the [wiring guide](../README.md#default-wiring) before powering the board.
+
+- [ ] With power disconnected, inspect ground, 3.3 V signals, amplifier power, and speaker across OUT+ and OUT−. Disconnect optional strips first. Stop immediately and disconnect power for unusual heat, smell or resets. Do not leave the unit unattended.
+- [ ] Check the PiP version at boot and in Studio. Verify pins, alarms and nickname. Start at low volume. Compare the offline mic playback with online speech at the same volume. Record whether audio breaks up on one or both.
+- [ ] In offline mode verify spiral eyes, stars and tilt. In Diagnostics check red, green, then blue. Test onboard and external lighting separately. Power down before rewiring Touch B to RX. Check both swipes.
+- [ ] Stop playback. Hold Talk for over two seconds to go online. Verify Talk chat, then use Teach. Tap to record before each sample. Check that three samples save and try five wake-ups. Note the last prompt for any failure.
+- [ ] Enable weather with city coordinates if desired. Ask “Show the clock”, “Show weather” and “Switch to pet mode”. Verify the screen during speech. Check that a Wi-Fi interruption shows an animation, then restore Wi-Fi.
+- [ ] Test USB network changes and phone settings independently. Change the nap delay on the phone and verify it after resetting. Save no credentials in the report.
+- [ ] Leave personal streaming off for the first audio test. Optionally enable it and check the double-tap handoff to voice. Repeat a scheduled alarm, snooze and dismissal.
+- [ ] If temperatures stay normal, test sustained conversation and idle for 30 minutes, then longer under supervision. Repeat three cold boots. Record any unexpected restart, stuck audio, unusual warmth or lost settings.
+- [ ] With a working FAT32 card, try offline MP3 and WAV, custom reactions and an alarm file. Mark untested if unavailable.
+
+## Earlier builds and extended checks
 
 These are checks to run on a physical Waveshare ESP32-S3-Zero. The boxes represent work to verify on your own assembly.
 
@@ -9,9 +23,9 @@ These are checks to run on a physical Waveshare ESP32-S3-Zero. The boxes represe
 - [ ] Keep the amplifier speaker terminals separate from ground. Leave the external strip disconnected for the first boot.
 - [ ] Save a flash backup in [PiP Studio](https://adwaithjayan.github.io/PiP/). Store it privately. Check the target version before confirming.
 
-## One test session for all seven releases
+## Optional historical comparisons
 
-Start with the default pin map. In [PiP Studio](https://adwaithjayan.github.io/PiP/), choose each version in order. Back up first. When offered, **Update PiP** keeps compatible settings. **Install PiP** clears settings. Record the version and result for each row. Save custom pin changes until the last test so older versions can use the original wiring.
+Only use this section to investigate a regression. Start with the default pin map. In [PiP Studio](https://adwaithjayan.github.io/PiP/), choose each version in order. Back up first. When offered, **Update PiP** keeps compatible settings. **Install PiP** clears settings. Record the version and result for each row. Save custom pin changes until the last test so older versions can use the original wiring.
 
 | Done | Version | Check on the S3-Zero |
 | --- | --- | --- |
@@ -62,6 +76,8 @@ Run the detailed checks below on the newest build. Earlier firmware only include
 - [ ] If weather is enabled, verify the temperature for the chosen location. No location is required for clock mode.
 
 ## v1.5 personal playlist
+
+In Beta 2 enable **Allow personal Wi-Fi playback** before testing.
 
 - [ ] After upgrading from v1.4, verify the nickname, pins, saved alarms and SD settings. Boot online. Check time and lower the speaker volume.
 - [ ] Save two direct HTTPS links to your own audio, one MP3 and one 16-bit PCM WAV. Keep USB connected for diagnostics. Play each and check sound, OLED title, elapsed time and dropouts.

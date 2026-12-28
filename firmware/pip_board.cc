@@ -2,6 +2,7 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 #include <esp_wifi.h>
+#include <ssid_manager.h>
 #include <wifi_manager.h>
 #include <atomic>
 #include <cstdio>
@@ -23,6 +24,11 @@
 extern std::atomic<int> g_kendev_audio_peak;
 
 namespace pip {
+static Usb* portal = nullptr;
+extern "C" bool pip_mobile(const char* body, char* reply, size_t size) {
+    return portal && portal->Mobile(body, reply, size);
+}
+static constexpr char Version[] = "PIP V1.5.0-BETA.2";
 static int64_t Millis() { return esp_timer_get_time() / 1000; }
 
 // Only a small snapshot crosses tasks. No screen writes from audio callbacks.
@@ -78,6 +84,8 @@ public:
         if (!text || duration_ms > 5000)
             return;
         std::lock_guard guard(lock_);
+        if (std::string_view(text).find(Lang::Strings::VERSION) == 0)
+            text = Version;
         std::snprintf(state_.hint, sizeof(state_.hint), "%.21s", text);
         state_.hint_until = Millis() + duration_ms;
     }
@@ -138,6 +146,7 @@ public:
             Settings("pip", true).SetBool("next_pet", false);
         local_only_ = once || gpio_get_level(Pin(1)) == 0;
         if (Config()[Options::TwoPads]) {
+            gpio_reset_pin(Pin(18));
             gpio_set_direction(Pin(18), GPIO_MODE_INPUT);
             gpio_set_pull_mode(Pin(18), GPIO_PULLDOWN_ONLY);
         }
@@ -173,6 +182,7 @@ public:
     }
     // Called after XiaoZhi sets up the buttons, audio service, event loop and display.
     void StartNetwork() override {
+        portal = &usb_;
         PersonalVoice().Init();
         usb_.Start(local_only_, card_);
         if (xTaskCreate([](void* p) { static_cast<PipBoard*>(p)->Run(); }, "pip", 9216, this, 2,
@@ -182,6 +192,29 @@ public:
         if (local_only_) {
             ESP_LOGI("PiP", "Local pet boot; Wi-Fi and cloud activation skipped");
             return;
+        }
+        BeginWifi();
+    }
+    void BeginWifi() {
+        // Commit the queued USB choice only before the station starts scanning.
+        NetworkChoice target{};
+        if (LoadRecord("nextWifi", target) && target.name[0] && !target.name[32] &&
+            !target.key[63]) {
+            auto& manager = SsidManager::GetInstance();
+            manager.AddSsid(target.name, target.key);
+            const auto& items = manager.GetSsidList();
+            for (size_t i = 0; i < items.size(); ++i)
+                if (items[i].ssid == target.name) {
+                    if (i)
+                        manager.SetDefaultSsid(i);
+                    nvs_handle_t h;
+                    if (nvs_open("pip", NVS_READWRITE, &h) == ESP_OK) {
+                        nvs_erase_key(h, "nextWifi");
+                        nvs_commit(h);
+                        nvs_close(h);
+                    }
+                    break;
+                }
         }
         WifiBoard::StartNetwork();
     }
@@ -193,7 +226,9 @@ private:
     Forecast forecast_;
     Card card_;
     Page page_ = static_cast<Page>(Config()[Options::StartPage]);
-    int64_t face_until_ = 0;
+    int64_t face_until_ = 0, scene_until_ = 0;
+    Intent lamp_ = Intent::LampAuto;
+    bool talk_after_stream_ = false;
     Alarm ringing_{};
     int ring_ = -1;
     int voice_song_ = -1;
@@ -245,6 +280,7 @@ private:
     }
     void LightInput(unsigned event) {
         if (event & LightCycle) {
+            lamp_ = Intent::LampAuto;
             lights_.mode = NextMode(lights_.mode);
             Settings("pip", true).SetInt("lights", static_cast<int>(lights_.mode));
             const char* label = lights_.mode == LightMode::Mood     ? "LED MOOD"
@@ -312,6 +348,25 @@ private:
         auto& app = Application::GetInstance();
         if (local_only_)
             return;
+        if (stream.Running() && (event & PadTalk)) {
+            talk_after_stream_ = true;
+            stream.Stop();
+            event &= ~unsigned(PadTalk);
+        }
+        if (talk_after_stream_ && !stream.Running()) {
+            talk_after_stream_ = false;
+            if (online && state == kDeviceStateIdle && ring_ < 0)
+                event |= Talk;
+        }
+        if (!usb_.streaming) {
+            voice_song_ = -1;
+            if (stream.Running())
+                stream.Stop();
+            if (event & Music)
+                display_.ShowNotification("WI-FI MUSIC OFF");
+            event &= ~unsigned(Music);
+            return;
+        }
         if (intent >= Intent::PlaylistStart && stream.voice && stream.Available(Streams::First)) {
             voice_song_ = intent == Intent::PlaylistStart ? Streams::First
                                                           : int(intent) - int(Intent::Track1);
@@ -395,6 +450,23 @@ private:
             mic_.Current(now) == Phase::Pet)
             app.Schedule([] { Application::GetInstance().PlaySound(Lang::Sounds::OGG_POPUP); });
         auto intent = display_.intent.exchange(Intent::None);
+        if (intent >= Intent::LampOff && intent <= Intent::LampPulse)
+            lamp_ = intent;
+        if (intent == Intent::Weather || intent == Intent::Clock)
+            scene_until_ = now + 20000;
+        if (event & OpenWifi)
+            event |= Setup;
+        if (local_only_ && ((event & GoOnline) || (event & Setup))) {
+            event &= ~unsigned(Setup);
+            if (card_.Busy() || ring_ >= 0 || mic_.Current(now) != Phase::Pet || readings.audioBusy)
+                display_.ShowNotification("STOP AUDIO FIRST");
+            else {
+                local_only_ = false;
+                usb_.local = false;
+                lights_.local = false;
+                app.Schedule([this] { BeginWifi(); });
+            }
+        }
         OnlineMusic(event, state, online, now, intent);
         idle = idle && !usb_.streams.Running();
         switch (intent) {
@@ -435,7 +507,7 @@ private:
             page_ = Page::Weather;
         if (event & (CyclePage | Home | ClockPage | WeatherPage))
             face_until_ = 0;
-        if (page_ == Page::Weather && idle)
+        if (page_ == Page::Weather && online && (idle || now < scene_until_))
             forecast_.Refresh(now);
         if ((event & (Music | CheckCard | MakeFolders)) && local_only_ && Config()[Options::Sd] &&
             mic_.Current(now) == Phase::Pet &&
@@ -471,6 +543,13 @@ private:
         auto& voice = PersonalVoice();
         if ((event & Train) && idle && !voice.Train(now))
             display_.ShowNotification("MIC UNAVAILABLE");
+        if (event & CancelTeach)
+            voice.Cancel();
+        if (voice.Step()) {
+            if (event & (unsigned(RecordTake) | Tap))
+                voice.Record(now);
+            event &= ~(Tap | Hold | Timer | PadTalk | Talk | Shake);
+        }
         if (event & Forget)
             display_.ShowNotification(voice.Clear() ? "VOICE REMOVED" : "STORAGE ERROR");
         bool matched = false;
@@ -551,7 +630,10 @@ private:
                 app.ToggleChatState();
             } else if (!online && s != kDeviceStateWifiConfiguring) {
                 event |= Cuddle;
-                display_.ShowNotification(local_only_ ? "PET ONLY" : "NO WI-FI", 1200);
+                if (local_only_)
+                    display_.ShowNotification("PET ONLY", 1200);
+                else
+                    face_until_ = now + 2200;
             }
         }
         switch (timer_.Update(now, event & Timer)) {
@@ -648,12 +730,20 @@ private:
         } else if (PersonalVoice().Step()) {
             frame_.Text("TEACH WAKE PHRASE", 3);
             char label[22];
-            snprintf(label, sizeof(label), "SAY IT %d/3", PersonalVoice().Step());
-            frame_.Text(label, 22, 2);
-            frame_.Text(now < msg.hint_until ? msg.hint : "PAUSE BETWEEN TRIES", 49);
-        } else if (page_ != Page::Pet && !pose.dim && pose.phase == Phase::Pet &&
-                   now >= face_until_ && now >= msg.hint_until && now - boot_ >= 2000) {
+            const auto& voice = PersonalVoice();
+            int n = voice.Frames();
+            snprintf(label, sizeof(label), "%s %d/3", n >= 0 ? "REC" : "TAP", voice.Step());
+            frame_.Text(label, 18, 2);
+            if (n >= 0)
+                frame_.Rect(4, 38, n * 120 / Segment::Take, 4);
+            frame_.Text(voice.Note(), 49);
+        } else if (page_ != Page::Pet && !pose.dim && now >= face_until_ && now - boot_ >= 2000 &&
+                   (now < scene_until_ || (pose.phase == Phase::Pet && now >= msg.hint_until))) {
             DrawPage(now);
+        } else if (!local_only_ && !pose.dim && s != kDeviceStateWifiConfiguring &&
+                   now - boot_ > 2500 && (!online_ || msg.error) &&
+                   (now < face_until_ || (now - boot_) % 9000 < 3200)) {
+            frame_.Lost(now);
         } else {
             frame_.Face(pose, now);
             const char* label = nullptr;
@@ -677,9 +767,9 @@ private:
             else if (mic_.Current(now) == Phase::Speaking)
                 label = "PLAYBACK";
             else if (now - boot_ < 2000)
-                label = local_only_ ? "PIP - PET ONLY" : "PIP";
+                label = Version;
             else if (s == kDeviceStateStarting && !local_only_ && now - boot_ < 8000)
-                label = "JOINING WI-FI";
+                frame_.Signal(109, 26, now, false);
             else if (s == kDeviceStateActivating && !msg.error && now - boot_ < 18000)
                 label = "LINKING";
             else if (now < msg.hint_until && pose.phase == Phase::Pet)
@@ -688,7 +778,7 @@ private:
                 std::snprintf(remaining, sizeof(remaining), "%d:%02d", seconds / 60, seconds % 60);
                 label = remaining;
             } else if (msg.error && !pose.dim)
-                label = "LINK LOST";
+                frame_.Signal(109, 26, now, true);
             if (label && !pose.dim) {
                 frame_.Rect(0, 54, 128, 10, false);
                 frame_.Text(label, 56);
@@ -732,6 +822,8 @@ private:
                 event |= ClockPage;
             auto pose = brain_.Step(now, event, phase, !online || msg.error, msg.mood,
                                     g_kendev_audio_peak.exchange(0), Active().nap);
+            if (phase == Phase::Pet && !pose.dim && pose.mood != Mood::Dizzy)
+                pose.glance = std::clamp(pose.glance + bus_.Tilt(), -11, 11);
             int sound = usb_.cue.exchange(-1);
             if (ring_ < 0 && local_only_ && Active().effects && !card_.Busy() &&
                 phase == Phase::Pet && !(event & TestSpeaker) &&
@@ -769,6 +861,25 @@ private:
                               (state == kDeviceStateActivating && msg.code[0]);
             lights_.timer = timer_.Seconds(now) > 0;
             auto color = LightColor(now, pose, lights_);
+            switch (lamp_) {
+                case Intent::LampRed:
+                    color = {25, 0, 0};
+                    break;
+                case Intent::LampGreen:
+                    color = {0, 25, 0};
+                    break;
+                case Intent::LampBlue:
+                    color = {0, 0, 25};
+                    break;
+                case Intent::LampPulse:
+                    color = Pulse({0, 20, 22}, now, 1300);
+                    break;
+                case Intent::LampOff:
+                    color = {};
+                    break;
+                default:
+                    break;
+            }
             if (ring_ >= 0 && state != kDeviceStateUpgrading && lights_.mode != LightMode::Off)
                 color = Pulse({24, 17, 0}, now, 900, 14);
             else if (now < light_test_) {
@@ -776,7 +887,7 @@ private:
                 color = ms > 2000 ? Rgb{22, 0, 0} : ms > 1000 ? Rgb{0, 22, 0} : Rgb{0, 0, 22};
             }
             color = color.Scale(Config()[Options::Brightness]);
-            onboard_.Show(color);
+            onboard_.Show(usb_.onboard ? color : Rgb{});
             if (mirror_)
                 case_led_.Show(color);
             Paint(pose, msg, state, now);

@@ -81,14 +81,65 @@ public:
         }
     }
 
+    // A pulsing Wi-Fi fan and a blinking slash. No letters or missing-font glyphs.
+    void Signal(int cx, int base, int64_t ms, bool broken) {
+        const int phase = (ms / 260) % 4;
+        Disk(cx, base, 2);
+        for (int band = 1; band <= 3; ++band) {
+            if (band > phase && phase != 0)
+                continue;
+            const int r = band * 6;
+            for (int x = -r * 3 / 4; x <= r * 3 / 4; ++x)
+                Disk(cx + x, base - r + (x * x * 3) / (5 * r), 1);
+        }
+        if (broken) {
+            Stroke(cx - 13, base - 20, cx + 12, base + 2, 3, false);
+            Stroke(cx - 13, base - 20, cx + 12, base + 2, 1);
+        }
+    }
+    void Lost(int64_t ms) {
+        Reset();
+        int shift = int((ms / 180) % 6);
+        if (shift > 3)
+            shift = 6 - shift;
+        Signal(64, 23 + shift, ms, true);
+        for (int d : {-1, 1}) {
+            int x = 64 + d * 25;
+            Stroke(x - 5 * d, 35, x + 5 * d, 39, 2);
+            Disk(x, 43, 5);
+            Disk(x - 1, 41, 1, false);
+        }
+        int drop = (ms / 90) % 13;
+        Disk(96, 45 + drop, 2);
+        Stroke(57, 55, 63, 51, 1);
+        Stroke(63, 51, 70, 55, 1);
+    }
+    void Spiral(int cx, int cy, int phase, int d) {
+        constexpr int wave[] = {0, 6, 11, 15, 16, 15, 11, 6, 0, -6, -11, -15, -16, -15, -11, -6};
+        int x = cx, y = cy;
+        for (int i = 1; i <= 32; ++i) {
+            int a = (phase + i) % 16;
+            int u = cx + d * (i + 2) * wave[a] / 45, v = cy + (i + 2) * wave[(a + 4) % 16] / 45;
+            Stroke(x, y, u, v, 1);
+            x = u;
+            y = v;
+        }
+    }
     void Face(const Pose& pose, int64_t ms) {
         Reset();
         auto m = pose.mood;
         const int tick = int((ms / 80) % 14400);
         static constexpr int bob[] = {0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, -1, -1, -2, -2, -2, -1, -1};
         int y = 31 + bob[(tick / 2) % 18], x = 63 + pose.glance;
-        if (m == Mood::Dizzy)
-            x += bob[(tick * 2) % 18] * 3;
+        if (m == Mood::Dizzy) {
+            int spin = (ms / 55) % 18;
+            x += bob[(spin * 2) % 18] * 3;
+            y += bob[(spin * 2 + 4) % 18];
+            for (int i = 0; i < 3; i++) {
+                int a = (spin + 6 * i) % 18;
+                Star(64 + bob[a] * 21, 10 + bob[(a + 4) % 18] * 3, 2 + (spin + i) % 3);
+            }
+        }
         if (m == Mood::Happy)
             y -= std::abs(bob[tick % 18]) * 2;
         if (m == Mood::Sleep) {
@@ -109,8 +160,7 @@ public:
         for (int sign : {-1, 1}) {
             int a = x + sign * 27;
             if (m == Mood::Dizzy) {
-                Stroke(a - 7, y - 7, a + 7, y + 7, 2);
-                Stroke(a + 7, y - 7, a - 7, y + 7, 2);
+                Spiral(a, y + sign * bob[tick % 18], (ms / 50) % 16, sign);
             } else if (m == Mood::Sleep || pose.blink || (m == Mood::Wink && sign > 0)) {
                 Stroke(a - 9, y, a - 5, y + 3, 1);
                 Stroke(a - 5, y + 3, a + 5, y + 3, 1);
@@ -148,6 +198,7 @@ public:
             Disk(x, v, 4);
             Disk(x, v, 2, false);
         } else if (m == Mood::Dizzy) {
+            v += bob[(tick * 2) % 18];
             for (int i = -9; i < 9; i += 6) {
                 Stroke(x + i, v, x + i + 3, v - 3, 1);
                 Stroke(x + i + 3, v - 3, x + i + 6, v, 1);

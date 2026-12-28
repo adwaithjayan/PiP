@@ -6,6 +6,9 @@ from playwright.sync_api import sync_playwright
 SITE = Path(__file__).resolve().parents[1] / "flasher" / "out" / "index.html"
 USB = """
 window.sent=[];
+window.beta2=false;
+window.features={onboard:true,streaming:false,frames:-1,step:0,takeNote:""};
+
 let settings={name:'Lumi',contrast:127,flip:0,address:0,micGain:100,volumeLimit:100,shake:9000,stroke:350,swipe:370,nap:90,effects:1,wake:65};
 let config=Array.from({length:18},(_,i)=>i+1).concat([1,100,0,1,0,0,0,0,0,0]);
 window.legacyUsb=false;
@@ -66,6 +69,15 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
       }
       if(hasMusic&&hasAlarms&&hasPlayer&&!legacyUsb){
         data.version='1.5.0-beta.1';
+        if(beta2){
+          data.version='1.5.0-beta.2';
+          if(d.cmd==='switches')Object.assign(features,{streaming:!!d.streaming,onboard:!!d.onboard});
+          if(d.cmd==='online')onlineMode=true;
+          if(d.cmd==='train')features.step=1;
+          if(d.cmd==='record')features.frames=42;
+          if(d.cmd==='cancelTeach'){features.step=0;features.frames=-1;}
+          Object.assign(data,features);
+        }
         data.local=!onlineMode;data.ready=onlineMode;
         if(d.cmd==='streamSave')musicState.titles[d.slot]=d.title;
         if(d.cmd==='streamErase')musicState.titles[d.slot]='';
@@ -301,6 +313,90 @@ def check(page):
     print("PASS responsive navigation")
 
 
+def beta2(page):
+    page.goto("https://pip.test/")
+    page.evaluate("beta2=true")
+    page.click("#configConnect")
+    page.wait_for_selector("#dashboard")
+    page.fill("#networkName","My Wi-Fi")
+    page.fill("#networkKey","bad")
+    page.click("#networkSave")
+    assert not page.evaluate("sent.some(d=>d.cmd==='wifi')")
+    page.fill("#networkKey","sample key!")
+    page.click("#networkSave")
+    page.wait_for_function('document.querySelector("#networkKey").value===""')
+    assert page.evaluate("sent.find(d=>d.cmd==='wifi').passHex")=="sample key!".encode().hex()
+    with page.expect_download() as transfer:
+        page.click("#export")
+    out=transfer.value.path().read_bytes()
+    assert b"sample key!" not in out and "sample key!".encode().hex().encode() not in out
+    page.click('[data-cmd="online"]')
+    page.wait_for_selector('[data-cmd="setup"]:enabled')
+    page.click('nav [data-id="assistant"]')
+    page.click('[data-cmd="train"]')
+    page.click('[data-cmd="record"]')
+    page.wait_for_function('document.querySelector("#wakeInfo").textContent.includes("Recording")')
+    page.click('[data-cmd="cancelTeach"]')
+    page.click('nav [data-id="lighting"]')
+    page.uncheck('#onboardLight')
+    page.wait_for_function("!features.onboard")
+    page.click('nav [data-id="musicPage"]')
+    page.check('#streamAllowed')
+    page.wait_for_function("features.streaming")
+    assert not page.evaluate("features.onboard")
+    page.click('nav [data-id="hardware"]')
+    page.select_option('#pin17','44')
+    assert not page.locator('#pin11 option[value="44"],#pin17 option[value="43"]').count()
+    page.select_option('#pin17','12')
+    assert page.input_value('#pin11')=='18'
+    page.select_option('#pin17','44')
+    page.check('#confirm')
+    page.click('#save')
+    page.wait_for_function('document.querySelector("#saved").textContent.startsWith("Saved")')
+    assert page.evaluate("sent.find(x=>x.cmd==='save').config[17]")==44
+    page.click('#configDisconnect')
+    page.wait_for_selector('#configConnect')
+    page.reload()
+    page.click('#configConnect')
+    page.wait_for_selector('#configDisconnect')
+    assert page.is_hidden('#networkSave') and not page.locator('#pin17 option[value="44"]').count()
+    print("PASS Beta 2 Wi-Fi validation and privacy, training, switches, RX swaps and Beta 1 fallback")
+
+
+def mobile(page):
+    import json
+    url="http://192.168.4.1/"
+    root=SITE.parents[2]/'firmware/portal/wifi_configuration.html'
+    cfg=dict(schema=2,config=list(range(1,19))+[1,100,0,0,0,0,0,0,0,0],
+             profile=dict(name='PiP',contrast=127,nap=90,volumeLimit=80,effects=1),
+             onboard=True,streaming=False,pending=False)
+    sent=[]
+    def handle(r):
+        if r.request.url==url:
+            return r.fulfill(path=root,content_type="text/html")
+        if r.request.url==url+"scan":
+            return r.fulfill(json={"aps":[{"ssid":"Example"}]})
+        assert r.request.url==url+"pip" and r.request.headers.get("x-pip")=="settings"
+        d=r.request.post_data_json
+        sent.append(d)
+        if d['cmd']=='save':
+            cfg.update(profile=d['profile'],config=d['config'])
+        r.fulfill(json=dict(result='ok',**cfg))
+    page.route(url+"**",handle)
+    page.set_viewport_size({"width":340,"height":740})
+    page.goto(url)
+    page.click('#phone summary')
+    page.fill('#nick','Lumi')
+    page.check('#streams')
+    page.fill('#zone','330')
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.click('#prefs button')
+    page.wait_for_function('document.querySelector("#result").textContent.startsWith("Saved.")')
+    assert sent[-1]['streaming']==1 and cfg['profile']['name']=='Lumi' and cfg['config'][23]==330
+    assert cfg['config'][:18]==list(range(1,19))
+    print("PASS phone portal profile, pin preservation and playback switches")
+
+
 if __name__ == "__main__":
     with sync_playwright() as runner:
         browser = runner.chromium.launch(executable_path=shutil.which("chromium"), timeout=150000)
@@ -310,6 +406,8 @@ if __name__ == "__main__":
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("https://pip.test/**",lambda r:r.fulfill(path=SITE, content_type="text/html"))
         page.add_init_script(USB)
+        beta2(page)
         check(page)
+        mobile(page)
         assert not errors, errors
         browser.close()
