@@ -38,5 +38,10 @@
     "tag": "v1.5.0-beta.2",
     "sha256": "bdb5b7ed5ddeb43cef1f4518f32bce1007c40505ec43b3c5c8b78e49879c9678",
     "commit": "b1e9030a54fbcc8403017ecc5f848a2d70cffa24"
+  },
+  {
+    "tag": "v1.5.0-beta.3",
+    "sha256": "f9f11e78219438ff2da4063b3ec149b2a2dc7e713964f20bdf4b8c294c313c8a",
+    "commit": "52cae3937ab5a3b3b920e345fe1b6f463efe6128"
   }
 ]
