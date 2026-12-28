@@ -34,5 +34,9 @@
   {
     "tag": "v1.5.0-beta.3",
     "sha256": "f9f11e78219438ff2da4063b3ec149b2a2dc7e713964f20bdf4b8c294c313c8a"
+  },
+  {
+    "tag": "v1.5.0-beta.4",
+    "sha256": "7d9a27b47d513a3fb142245e3dd7aae0832c7a6db4cbaf1f584efafe824c2629"
   }
 ]
