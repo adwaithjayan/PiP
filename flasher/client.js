@@ -15,7 +15,8 @@ const descriptions = {
   'v1.1':['Stable','RGB status lights','Touch, motion and XiaoZhi voice chat with built-in and external RGB support.'],
   'v1.0':['Original','Original pet','Ten expressions, a five-minute timer, motion reactions and XiaoZhi chat.'],
   'v1.2.0-beta.1':['1.2 Beta 1','USB settings','Custom pins, a personal wake phrase, clock, weather and WAV playback.'],
-  [beta]:['1.3 Beta 1','Sound & storage','Browse MP3 and WAV tracks, set playback order and customize offline pet sounds.'],
+  [beta]:['1.4 Beta 1','Alarms & animated weather','Schedule three alarms with custom sounds. See a swinging bell and live weather animations on the OLED.'],
+  'v1.3.0-beta.1':['1.3 Beta 1','Sound & storage','Browse MP3 and WAV tracks, set playback order and customize offline pet sounds.'],
   'v1.2.0-beta.2':['1.2 Beta 2','Studio & calibration','Live diagnostics, assistant nicknames, audio and gesture calibration, and SD setup.']
 };
 const pickers = [];

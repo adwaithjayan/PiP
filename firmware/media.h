@@ -12,9 +12,9 @@
 #include <ctime>
 #include <memory>
 #include <mutex>
+#include "alarms.h"
 #include "application.h"
 #include "config.h"
-#include "library.h"
 #include "playback.h"
 
 namespace pip {
@@ -32,7 +32,7 @@ public:
         Empty,
         Effect
     };
-    enum class Action { Play, Check, Prepare, Effect };
+    enum class Action { Play, Check, Prepare, Effect, Ring };
     std::atomic<int> total{-1}, freeSpace{-1}, requested{0};
     std::atomic<bool> paused{false};
     std::atomic<State> state{State::Stopped};
@@ -52,6 +52,24 @@ public:
         std::lock_guard<std::mutex> guard(lock_);
         prefs_ = cfg;
         return true;
+    }
+    bool Lookup(int i, int revision, Library::Name& out) {
+        std::lock_guard guard(lock_);
+        if (!library_ || revision_ != revision || i < 0 || i >= library_->count)
+            return false;
+        out = library_->tracks[i];
+        return true;
+    }
+    void Ring(int slot, const Alarm& alarm) {
+        if (Busy())
+            return;
+        alarm_ = alarm;
+        slot_ = slot;
+        Toggle(Action::Ring);
+    }
+    void Silence() {
+        if (state == State::Effect && request_ == Action::Ring)
+            jump_ = -2;
     }
     bool Select(int i, int revision) {
         std::lock_guard<std::mutex> guard(lock_);
@@ -121,9 +139,9 @@ public:
         at_ = -1;
         if (action == Action::Check || action == Action::Prepare)
             total = freeSpace = -1;
-        state = action == Action::Play     ? State::Playing
-                : action == Action::Effect ? State::Effect
-                                           : State::Checking;
+        state = action == Action::Play                                 ? State::Playing
+                : (action == Action::Effect || action == Action::Ring) ? State::Effect
+                                                                       : State::Checking;
         if (xTaskCreate(
                 [](void* ptr) {
                     auto card = static_cast<Card*>(ptr);
@@ -134,7 +152,7 @@ public:
                     vTaskDelete(nullptr);
                 },
                 "pip-audio", 12288, this, 3, nullptr) != pdPASS)
-            state = action == Action::Effect ? previous_ : State::Error;
+            state = (action == Action::Effect || action == Action::Ring) ? previous_ : State::Error;
     }
 
 private:
@@ -146,6 +164,8 @@ private:
     std::atomic<int> at_{-1}, jump_{0};
     Action request_ = Action::Play;
     Cue cue_ = Cue::Smile;
+    Alarm alarm_{};
+    int slot_ = 0;
     State previous_ = State::Stopped;
     const char* Name(int i) const {
         return library_ && i >= 0 && i < library_->count ? library_->tracks[i].data() : "";
@@ -215,7 +235,34 @@ private:
         fclose(f);
         return ok ? State::Effect : State::BadFile;
     }
+    State AlarmFile() {
+        char path[160];
+        for (bool wav : {false, true}) {
+            if (!alarm_.Path(slot_, path, sizeof(path), wav))
+                break;
+            auto f = fopen(path, "rb");
+            if (f) {
+                Playback player(paused, jump_);
+                bool ok = Library::Mp3(path) ? player.Mp3(f) : player.Wav(f);
+                fclose(f);
+                if (ok)
+                    return State::Effect;
+            }
+            if (alarm_.source != 1 || jump_)
+                break;
+        }
+        return State::BadFile;
+    }
     State Work() {
+        if (request_ == Action::Ring) {
+            if (!alarm_.source || !Config()[Options::Sd] || Stream() != State::Effect) {
+                SoundSettings chime;
+                chime.gain = 80;
+                if (!jump_)
+                    Playback(paused, jump_).Effect(Cue::Timer, chime);
+            }
+            return previous_;
+        }
         if (request_ == Action::Effect) {
             auto cfg = Settings();
             if (cfg.gain && (!cfg.custom || !Config()[Options::Sd] || Stream() != State::Effect))
@@ -267,6 +314,8 @@ private:
         if (esp_vfs_fat_sdspi_mount("/music", &host, &slot, &cfg, &sd) == ESP_OK) {
             if (request_ == Action::Effect)
                 out = Custom();
+            else if (request_ == Action::Ring)
+                out = AlarmFile();
             else if (request_ == Action::Play)
                 out = Music();
             else {
@@ -291,7 +340,7 @@ private:
 
 class Forecast {
     std::atomic<int> degrees_{0}, code_{-1};
-    std::atomic<bool> running_{false};
+    std::atomic<bool> running_{false}, day_{true};
     int64_t next_ = 0;
     void Fetch() {
         auto http = Board::GetInstance().GetNetwork()->CreateHttp();
@@ -300,7 +349,7 @@ class Forecast {
         char url[188];
         snprintf(url, sizeof(url),
                  "https://api.open-meteo.com/v1/"
-                 "forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code",
+                 "forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day",
                  Config()[Options::Lat] / 100., Config()[Options::Lon] / 100.);
         http->SetTimeout(9000);
         if (!http->Open("GET", url))
@@ -322,6 +371,8 @@ class Forecast {
             auto c = cJSON_GetObjectItemCaseSensitive(current, "weather_code");
             if (cJSON_IsNumber(t) && cJSON_IsNumber(c) && t->valuedouble >= -100 &&
                 t->valuedouble <= 80 && c->valueint >= 0 && c->valueint < 100) {
+                auto day = cJSON_GetObjectItemCaseSensitive(current, "is_day");
+                day_ = !cJSON_IsNumber(day) || day->valueint != 0;
                 degrees_ = int(std::round(t->valuedouble));
                 code_ = c->valueint;
             }
@@ -348,22 +399,10 @@ public:
             running_ = false;
     }
     int Temperature() const { return degrees_.load(); }
-    const char* Condition() const {
-        int code = code_.load();
-        if (code < 0)
-            return running_ ? "FETCHING" : "UNAVAILABLE";
-        if (code == 0)
-            return "CLEAR";
-        if (code <= 3)
-            return "CLOUDY";
-        if (code <= 48)
-            return "FOG";
-        if (code >= 95)
-            return "STORM";
-        if ((code >= 71 && code <= 77) || code >= 85)
-            return "SNOW";
-        return "RAIN";
+    bool Day() const { return day_; }
+    int Code() const {
+        int code = code_;
+        return code < 0 && running_ ? -2 : code;
     }
-    bool Valid() const { return code_.load() >= 0; }
 };
 }  // namespace pip

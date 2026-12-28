@@ -212,10 +212,107 @@ function playerState(data,first){
   $('cueHint').textContent=hintText;
   for(const btn of $('cues').children)btn.disabled=!!hintText;
 }
+// Alarm edits have their own USB command and never submit the wiring form.
+const hhmm=m=>[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':');
+const edits=[];
+const alarmDirty=()=>edits.some(entry=>entry.dirty);
+for(let slot=0;slot<3;slot++){
+  const card=$('alarmTemplate').content.firstElementChild.cloneNode(true);
+  const get=selector=>card.querySelector(selector);
+  card.id='alarm'+slot;
+  get('h2').textContent='Alarm '+(slot+1);
+  get('option[value="1"]').textContent='ALARM'+(slot+1)+' file';
+  const entry={card,dirty:false,selection:null,saving:false};
+  const time=get('.ringTime'), enabled=get('.enabled'),source=get('.ringSource');
+  const save=get('.saveAlarm'),test=get('.tryAlarm'),pick=get('.pickTrack'),result=get('.alarmResult');
+  const boxes=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day=>{
+    const label=document.createElement('label'),box=document.createElement('input');
+    box.type='checkbox';label.append(box,day);get('.days').append(label);
+    return box;
+  });
+  function values(){
+    const [h,m]=time.value.split(':').map(Number);
+    return {slot,enabled:Number(enabled.checked),minute:h*60+m,
+      days:boxes.reduce((bits,b,i)=>bits|(Number(b.checked)<<i),0),source:Number(source.value)};
+  }
+  function render(){
+    const a=device?.alarms;
+    if(!a)return;
+    const current=device.player;
+    const song=source.value==='2';
+    const title=entry.selection?.title||a.slots[slot].track;
+    get('.trackSelection span').textContent=song?(title||'Play a track under MicroSD to choose it.'):'';
+    pick.disabled=!current||current.index<0||entry.saving;
+    pick.hidden=!song&&pick.disabled;
+    get('.trackSelection').hidden=pick.hidden;
+    const ready=time.validity.valid&&values().days>0&&(!song||!!title);
+    save.disabled=entry.saving||!entry.dirty||!ready||a.ring>=0;
+    test.disabled=entry.saving||entry.dirty||a.ring>=0||device.live.busy||(!device.local&&!device.ready);
+    if(entry.dirty&&!entry.saving)result.textContent=ready?'Unsaved changes':!time.validity.valid?'Choose a time':!values().days?'Choose at least one day':'Select a track';
+  }
+  entry.refresh=first=>{
+    if(first){
+      const alarm=device.alarms.slots[slot];
+      entry.selection=null;entry.saving=false;entry.dirty=false;
+      time.value=hhmm(alarm.minute);enabled.checked=!!alarm.enabled;
+      source.value=String(alarm.source);result.textContent='';
+      boxes.forEach((box,i)=>box.checked=!!(alarm.days&(1<<i)));
+    }
+    render();
+  };
+  card.oninput=()=>{entry.dirty=true;render();};
+  pick.onclick=()=>{
+    const {title,index,revision}=device.player;
+    if(index<0)return;
+    entry.selection={title,index,revision};
+    source.value='2';entry.dirty=true;render();
+  };
+  save.onclick=async()=>{
+    const cfg=values(),picked=entry.selection;
+    if(cfg.source===2&&picked)Object.assign(cfg,{index:picked.index,revision:picked.revision});
+    entry.saving=true;
+    card.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);
+    const reply=await control('alarmSave',cfg);
+    entry.saving=false;
+    card.querySelectorAll('input,select').forEach(el=>el.disabled=false);
+    const back=reply?.alarms?.slots?.[slot];
+    if(back&&['enabled','minute','days','source'].every(k=>cfg[k]===back[k])&&
+        (cfg.source!==2||!picked||back.track===picked.title)){
+      entry.refresh(true);
+      result.textContent=cfg.enabled?'Saved and enabled':'Saved and disabled';
+    }else{
+      render();result.textContent='Could not verify. Check the connection and track.';
+    }
+  };
+  test.onclick=()=>control('alarmTest',{slot});
+  edits.push(entry);
+  $('slots').append(card);
+}
+for(const cmd of ['dismiss','snooze','cancelSnooze'])$(cmd).onclick=()=>control(cmd);
+function alarmState(data,first){
+  const a=data?.alarms;
+  $('alarmNeeded').hidden=!!a;$('alarms').hidden=!a;
+  $('alarmAlert').hidden=!a||(a.ring<0&&a.snoozed<0);
+  if(!a){edits.forEach(e=>e.dirty=false);return;}
+  const offset=(a.zone<0?'−':'+')+hhmm(Math.abs(a.zone));
+  $('deviceTime').textContent=(a.minute<0?'--:--':hhmm(a.minute))+' · UTC'+offset;
+  $('timeNote').textContent=a.minute<0?'Clock unset. Sync now before relying on alarms.':
+    data.pending?'Restart for pending settings to apply. Check the time again after restart.':
+    'Check this time before enabling alarms. After a power loss, sync again if the clock is unset.';
+  $('alarmMode').textContent=data.local?(data.live.sd?'SD songs are available. PiP uses the chime if the file cannot play.':'SD is disabled. All alarms use the built-in chime.'):'Online mode uses a short alert when idle. Use pet-only mode for SD alarm songs.';
+  const ringing=a.ring>=0;
+  $('alarmAlert').classList.toggle('ringing',ringing);
+  $('dismiss').hidden=$('snooze').hidden=!ringing;
+  $('cancelSnooze').hidden=ringing;
+  $('alarmStatus').textContent=ringing?'Alarm '+(a.ring+1)+' is ringing':
+    a.snoozed>=0?'Alarm '+(a.snoozed+1)+' snoozed · '+Math.floor(a.remaining/60)+':'+String(a.remaining%60).padStart(2,'0'):'';
+  edits.forEach(e=>e.refresh(first));
+}
 function state(data){
   const first=!device;
   device=data;
   playerState(data,first);
+  alarmState(data,first);
   const live=data?.live||{};
   const memory=v=>Number.isInteger(v)?Math.round(v/1024)+' KiB':null;
   const space=v=>v>=0?v+' MiB':null;
@@ -238,7 +335,7 @@ function state(data){
     const stop=cmd==='music'&&live.card===1;
     b.disabled=!data||saving||(legacy&&test)||
       (cmd==='train'&&(!data.ready||data.step||data.pending))||
-      (cmd==='pet'&&(data.local||data.pending||dirty||audioDirty))||
+      (cmd==='pet'&&(data.local||data.pending||dirty||alarmDirty()||audioDirty))||
       (['mic','speaker'].includes(cmd)&&(!data.local||live.busy))||
       (card&&(!data.local||!(legacy?data.config[21]:live.sd)||(!stop&&(live.busy||data.pending))));
   }
@@ -274,7 +371,7 @@ async function listen(){
       const {value,done}=await reader.read();
       if(done)break;
       pending+=decoder.decode(value,{stream:true});
-      const lines=pending.split('\n');pending=lines.pop().slice(-2048);
+      const lines=pending.split('\n');pending=lines.pop().slice(-4096);
       for(const line of lines){
         if(!exchange)continue;
         const marker=exchange.old?'@LUMI ':'@PIP ';
@@ -356,7 +453,7 @@ $('configConnect').onclick=async()=>{
   }
 };
 $('configDisconnect').onclick=()=>{
-  if(!saving&&(!(dirty||audioDirty)||confirm('Discard unsaved edits and disconnect?')))shutdown('USB disconnected.');
+  if(!saving&&(!(dirty||alarmDirty()||audioDirty)||confirm('Discard unsaved edits and disconnect?')))shutdown('USB disconnected.');
 };
 $('form').onsubmit=async e=>{
   e.preventDefault();
@@ -413,5 +510,5 @@ for(const btn of document.querySelectorAll('[data-cmd]')){
     }catch(e){note(e.message,true);}
   };
 }
-window.addEventListener('beforeunload',e=>{if(dirty||audioDirty||saving){e.preventDefault();e.returnValue=true;}});
+window.addEventListener('beforeunload',e=>{if(dirty||alarmDirty()||audioDirty||saving){e.preventDefault();e.returnValue=true;}});
 setupNavigation();loadLayout(defaults);state(null);connected();tab('installPage');

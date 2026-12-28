@@ -22,6 +22,7 @@
 <button data-id="assistant" data-icon="mic">Assistant</button>
 <button data-id="lighting" data-icon="bulb">Lighting</button>
 <button data-id="clockPage" data-icon="clock">Clock &amp; weather</button>
+<button data-id="alarmPage" data-icon="bell">Alarms</button>
 <button data-id="storage" data-icon="sd">MicroSD</button>
 <small>RESOURCES</small>
 <button data-id="start" data-icon="book">Setup guide</button>
@@ -39,6 +40,8 @@
 <div class="title"><div><h1 id="title">Firmware</h1><p id="intro">Install and manage PiP on your ESP32-S3-Zero.</p></div>
 <button data-go="start" class="text" id="guide" data-icon="book">Setup guide</button></div>
 <p role="status" hidden id="usbstatus"></p>
+<section id="alarmAlert" hidden><div class="row"><strong data-icon="bell"><span id="alarmStatus" role="status"></span></strong>
+<div class="actions"><button id="snooze">Snooze 5 min</button><button id="dismiss" class="primary">Stop alarm</button><button id="cancelSnooze">Cancel snooze</button></div></div></section>
 <article id="installPage">
 <div class="split">
 <section id="firmwareChoice">
@@ -70,7 +73,7 @@
 <div id="releaseList"></div></section>
 <details><summary>Verify the selected image</summary><p>PiP Studio checks every image against its release checksum before flashing. The website uses copies downloaded from GitHub Releases. The merged firmware starts at 0x0.</p><a id="binLink">Download .bin</a><p>SHA-256</p><code id="checksum"></code></details>
 </article>
-<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.3 Beta 1 for the music library and pet sounds.</span> <button class="text" data-go="installPage">View firmware</button></div>
+<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.4 Beta 1 for alarms and animated weather.</span> <button class="text" data-go="installPage">View firmware</button></div>
 <article id="dashboard" hidden>
 <section><h2>Device status</h2><p id="deviceInfo">Awaiting a USB connection</p><div id="metrics" class="metrics"></div></section>
 <section><h2>Quick controls</h2>
@@ -131,14 +134,14 @@
 <label>UTC offset in minutes<input required id="zone" type="number" min="-720" max="840"></label></div>
 <div class="actions"><button type="button" id="localzone">Use computer offset</button><button data-cmd="sync">Sync time now</button></div><p>Sync sets the device clock over USB. Save the offset separately. Check it again after daylight saving changes.</p></section>
 <section><h2>Local weather</h2><label class="check"><input type="checkbox" id="weather">Allow weather requests to Open-Meteo</label>
-<p>When online and showing weather, PiP sends these approximate city coordinates to <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
+<p>v1.4 animates current conditions on the OLED. When online and showing weather, PiP sends these approximate city coordinates to <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
 <div class="fields"><label>Latitude<input id="lat" type="number" step="0.01" min="-90" max="90" required></label><label>Longitude<input id="lon" type="number" step="0.01" min="-180" max="180" required></label></div></section>
 </article>
 <article id="storage" hidden>
 <section><h2>Card setup</h2><label class="check"><input id="sd" type="checkbox">Enable SPI microSD in pet-only mode</label>
 <p>Save and boot into offline pet mode before using a FAT32 card. Stop playback and disconnect power before removing the card.</p>
 <div data-v2><div class="metrics" id="cardInfo"></div><div class="actions"><button data-cmd="check">Check card</button><button data-cmd="prepare">Create PiP folders</button></div>
-<p>Setup creates missing folders under /PIP for MUSIC, SOUNDS, ALARMS, THEMES, ANIM and CONFIG. Existing files stay intact. v1.3 reads MUSIC and SOUNDS. The other folders are reserved.</p></div></section>
+<p>Setup creates missing folders under /PIP for MUSIC, SOUNDS, ALARMS, THEMES, ANIM and CONFIG. Existing files stay intact. v1.3 reads MUSIC and SOUNDS. v1.4 adds ALARMS.</p></div></section>
 <section id="singleSong"><h2>Play from the card</h2><p id="songInfo">Copy a 24 kHz, 16-bit mono or stereo PCM WAV to /PIP/MUSIC/START.WAV. PiP also accepts the original /LUMI.WAV.</p>
 <button data-cmd="music">Play / stop</button></section>
 <section data-player hidden id="player">
@@ -164,8 +167,35 @@
 <label class="check"><input id="confirm" type="checkbox">I checked the assignments and will power down before rewiring.</label>
 <button class="primary" id="save" type="submit" disabled>Save to PiP</button></div>
 </form>
+<article id="alarmPage" hidden>
+<section id="alarmNeeded"><h2>Scheduled alarms</h2><p>Connect PiP running v1.4 Beta 1 to set up to three weekly alarms. Each has its own sound and repeat days.</p><button data-go="installPage">Choose firmware</button></section>
+<div id="alarms" hidden>
+<section>
+<div class="row"><div><small>LOCAL TIME ON PIP</small><strong id="deviceTime"></strong></div>
+<div class="actions"><button data-cmd="sync">Sync time now</button><button data-go="clockPage">Change UTC offset</button></div></div>
+<p id="timeNote"></p><p id="alarmMode"></p>
+</section>
+<div id="slots"></div>
+<section><h2>Alarm sounds and controls</h2>
+<p>To use a song, play or pause it under MicroSD, return here and choose Use current track. You can also put ALARM1.MP3, ALARM2.MP3 or ALARM3.MP3 in <b>/PIP/ALARMS/</b> and select the matching alarm file. A 16-bit PCM WAV with the same name also works.</p>
+<p>PiP rings for up to one minute at the speaker’s current volume. Tap Touch A to snooze for five minutes or press Talk to stop. Stop keeps the weekly schedule. Saving a snoozed slot cancels that snooze.</p>
+<button data-go="storage">Open MicroSD</button></section>
+</div>
+</article>
+<template id="alarmTemplate">
+<section class="alarmSlot">
+<div class="row"><h2></h2><label class="check"><input type="checkbox" class="enabled">Enabled</label></div>
+<div class="fields">
+<label>Ring at<input type="time" class="ringTime" required step="60"></label>
+<label>Sound<select class="ringSource"><option value="0">Built-in chime</option><option value="1">Alarm file</option><option value="2">Music library</option></select></label>
+</div>
+<div class="trackSelection"><span></span><button type="button" class="pickTrack">Use current track</button></div>
+<fieldset><legend>Repeat on</legend><div class="days"></div></fieldset>
+<div class="actions"><button type="button" class="primary saveAlarm">Save alarm</button><button type="button" class="tryAlarm">Test alarm</button><span class="alarmResult" role="status"></span></div>
+</section>
+</template>
 __GUIDE__
-<footer><span>PiP Studio · v1.3 Beta 1</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v1.4 Beta 1</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

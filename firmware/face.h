@@ -47,7 +47,7 @@ public:
         Rect(x - 1, y - 1, 3, 3);
     }
     // Five columns, low bit at top. The setup screen uses only these glyphs.
-    void Text(std::string_view s, int top, int scale = 1) {
+    void Text(std::string_view s, int top, int scale = 1, int center = 64) {
         static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:/!?";
         static constexpr uint8_t letters[][5] = {
             {126, 9, 9, 9, 126},   {127, 73, 73, 73, 54},  {62, 65, 65, 65, 34},
@@ -66,7 +66,7 @@ public:
             {32, 16, 8, 4, 2},     {0, 0, 95, 0, 0},       {2, 1, 81, 9, 6}};
         static_assert(sizeof(alphabet) - 1 == sizeof(letters) / sizeof(letters[0]));
         auto n = std::min<int>(s.size(), 128 / (6 * scale));
-        int x = (128 - (6 * n - 1) * scale) / 2;
+        int x = (2 * center - (6 * n - 1) * scale) / 2;
         for (int i = 0; i < n; ++i, x += 6 * scale) {
             char c = s[i];
             if (c >= 'a' && c <= 'z')

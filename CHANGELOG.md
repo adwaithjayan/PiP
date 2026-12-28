@@ -1,5 +1,12 @@
 # PiP releases
 
+## v1.4.0-beta.1
+
+- The OLED uses a swinging bell for alarms and the countdown, a moon for snooze, and animated weather scenes with daytime and nighttime variations.
+- Studio adds three weekly alarms with individual weekdays, times and sounds. Each slot saves separately from the hardware profile.
+- Choose a chime, numbered file or library track in pet-only mode. Tap to snooze for five minutes or press Talk to stop. Online audio alerts wait for idle.
+- Tests cover schedule boundaries, invalid time, track selection, USB fallback, OLED motion and upgrades from v1.3. Physical verification is pending. See the [combined checklist](docs/hardware-check.md).
+
 ## v1.3.0-beta.1
 
 - Browse up to 96 microSD tracks from PiP Studio. Play MP3 and 16-bit PCM WAV files in pet-only mode with pause, skip, repeat and shuffle.

@@ -4,17 +4,18 @@
 
 PiP is an open-source desk pet for the Waveshare ESP32-S3-Zero. Tap for a grin, stroke the touch pad for hearts, or shake the board to make PiP dizzy. The face, timer, microphone test and microSD playback work offline. Pair with XiaoZhi for online conversations.
 
-**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
+**[Open PiP Studio](https://adwaithjayan.github.io/PiP/)** · [Install v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) · [Releases](https://github.com/adwaithjayan/PiP/releases) · [Changelog](CHANGELOG.md) · [Wiring](#default-wiring) · [Test checklist](docs/hardware-check.md)
 
 | Firmware | What you get | Merged firmware |
 | --- | --- | --- |
 | [v1.1 · stable](https://adwaithjayan.github.io/PiP/?version=v1.1) | The original pet and RGB feedback. Default on the website | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.1/Pip-S3-Zero.bin) |
+| [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Scheduled alarms with SD songs, animated bell and weather scenes | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.4.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | Offline MP3 and WAV library, playback controls and custom pet sounds | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.3.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | USB diagnostics, calibration, assistant nickname, SD setup and all Beta 1 features | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.2/Pip-S3-Zero.bin) |
 | [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Custom pins, personal wake phrase, clock, weather and WAV playback | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.2.0-beta.1/Pip-S3-Zero.bin) |
 | [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Original expressions, gestures, voice chat and timer | [Download BIN](https://github.com/adwaithjayan/PiP/releases/download/v1.0/Pip-S3-Zero.bin) |
 
-v1.3 Beta 1 has passed software tests. Physical verification on the S3-Zero is pending. Save a backup first and lower the speaker volume before testing.
+v1.4 Beta 1 has passed software tests. Physical verification on the S3-Zero is pending. Save a backup first and lower the speaker volume before testing.
 
 ## Flash over USB
 
@@ -58,7 +59,7 @@ Use a stable power supply for the amplifier. Power an external strip from an ade
 
 **Connect to flash** enters the bootloader. **Connect device** reads a running PiP with v1.2 beta or newer over Web Serial. Disconnect the flasher and reset normally before using the editor. Studio does not require a Wi-Fi password. Editing is disabled until the board answers.
 
-| Page | v1.3 controls |
+| Page | v1.4 controls |
 | --- | --- |
 | Overview | Read Wi-Fi signal, available memory, volume and wake status. Change the display, restart offline or export a settings file. |
 | Hardware | Swap two GPIO assignments, review the wiring map and set display address, contrast, rotation, microphone gain or volume limit. |
@@ -67,9 +68,10 @@ Use a stable power supply for the amplifier. Power an external strip from an ade
 | Assistant | Name the assistant, teach or erase a personal phrase and adjust its matching threshold. |
 | Lighting | Control brightness and mirror the onboard light to one to eight WS2812B pixels. |
 | Clock & weather | Pick the first screen, set the UTC offset, sync time over USB and optionally set city coordinates. |
+| Alarms | Check PiP’s local time, set three repeating alarms and choose a chime or SD track. |
 | MicroSD | Check capacity, create folders, browse tracks, change playback order and set expression volume and style. |
 
-After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. v1.3 shares the hardware profile with v1.2 Beta 2 and can import the v1.2 Beta 1 pins. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
+After editing, verify all assignments and choose **Save to PiP**. Disconnect power and match the wiring to the new layout before powering up. GPIO3, GPIO21 and the USB pins stay reserved for their original roles. v1.3 and v1.4 share the hardware profile with v1.2 Beta 2 and can import the v1.2 Beta 1 pins. A downgrade uses that older firmware’s own saved settings or defaults. Check the wiring before downgrading.
 
 ### Assistant and gestures
 
@@ -82,6 +84,25 @@ By default, touch the first pad for half a second and release for hearts. A sing
 ### Time and weather
 
 With playback stopped, double-press Volume + to cycle through the face, clock and weather. Set a UTC offset in minutes and adjust manually for daylight saving. Use USB time sync when offline. Weather requires Wi-Fi and opt-in city coordinates. PiP sends them to [Open-Meteo](https://open-meteo.com/) when you show weather, at most every 30 minutes.
+
+The 128 × 64 OLED shows current conditions with animated pixel art. A smiling sun or crescent moon reflects the daylight flag from Open-Meteo. Drifting clouds, mist, falling rain or snow and flashes of lightning follow the weather code. The temperature stays alongside the animation. If weather is unavailable, PiP shows a sleeping or loading cloud with a short status.
+
+### Scheduled alarms
+
+1. In **Clock & weather**, check the UTC offset in minutes. Save and restart if you change it. The offset applies to the clock and alarms. Update it manually for daylight saving.
+2. In **Alarms**, verify the time shown on PiP. Use **Sync time now** after a cold start if necessary. Schedules survive restart. The board has no battery-backed clock, so it needs a valid time from USB or the network after losing power.
+3. Enable one of three slots. Pick a time, one or more weekdays and a sound. Select **Save alarm** to apply that slot immediately. Lower the volume and use **Test alarm** while idle.
+4. A swinging bell replaces the regular screen while ringing. Tap the first pad to snooze for five minutes. A crescent moon confirms the snooze. Press Talk to dismiss the current alarm. Studio can also snooze, stop or cancel a pending snooze. The five-minute countdown has its own bell animation.
+
+| Sound | How to set it up |
+| --- | --- |
+| Built-in chime | Works in pet-only mode without a card. Alarm volume follows the speaker, independently of the pet sound switch. |
+| Numbered alarm file | Enable microSD. Copy `ALARM1.MP3`, `ALARM2.MP3` or `ALARM3.MP3` to `/PIP/ALARMS/` for that slot. A matching 16-bit PCM WAV also works. PiP tries MP3 first. |
+| Music library | Play or pause a song in **MicroSD**, open **Alarms**, choose **Use current track** and save the alarm. The stored file name survives a change in library order. |
+
+In pet-only mode, an alarm stops ordinary music and plays the selected song for up to a minute. Missing or unreadable files fall back to the chime. In online mode PiP uses an alert when idle. Voice activity can delay or silence the audio. Keep PiP powered, check the volume and verify the clock before relying on an alarm.
+
+Each enabled alarm repeats weekly on the selected days. Simultaneous slots ring once, with the first slot taking priority. One snooze can be pending. A new snooze replaces the previous one. Editing the snoozed slot or restarting cancels the snooze. Stopping an alarm leaves its schedule enabled.
 
 ### Offline music
 
@@ -114,11 +135,11 @@ To replace a sound, enable custom WAV files and add a 16-bit PCM clip under `/PI
 | Hold to sleep or wake | `SLEEP.WAV`, `WAKE.WAV` |
 | Five-minute countdown ends | `TIMER.WAV` |
 
-The ALARMS, THEMES, ANIM and CONFIG folders are reserved. Scheduled alarms and personal cloud streaming are outside this beta. Online song requests still use the XiaoZhi service.
+The THEMES, ANIM and CONFIG folders are reserved. Personal cloud streaming is outside this beta. Online song requests still use the XiaoZhi service.
 
 ### Files and privacy
 
-JSON export includes the hardware profile, nickname and any city coordinates. Sound settings, Wi-Fi credentials and trained voice features stay on the board. Import validates the layout, requires the matching schema and waits for manual confirmation before saving. A full flash backup can include passwords and personal voice data. Keep it private.
+JSON export includes the hardware profile, nickname and any city coordinates. Alarm schedules, sound settings, Wi-Fi credentials and trained voice features stay on the board. Import validates the layout, requires the matching schema and waits for manual confirmation before saving. A full flash backup can include passwords and personal voice data. Keep it private.
 
 ## Build and test
 

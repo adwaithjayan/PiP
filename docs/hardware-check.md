@@ -1,4 +1,4 @@
-# First hardware check
+# PiP hardware checks across all releases
 
 These are checks to run on a physical Waveshare ESP32-S3-Zero. The boxes represent work to verify on your own assembly.
 
@@ -8,6 +8,21 @@ These are checks to run on a physical Waveshare ESP32-S3-Zero. The boxes represe
 - [ ] Compare every wire against the [default wiring table](../README.md#default-wiring) or your previously saved pin map.
 - [ ] Keep the amplifier speaker terminals separate from ground. Leave the external strip disconnected for the first boot.
 - [ ] Save a flash backup in [PiP Studio](https://adwaithjayan.github.io/PiP/). Store it privately. Check the target version before confirming.
+
+## One test session for all six releases
+
+Start with the default pin map. In [PiP Studio](https://adwaithjayan.github.io/PiP/), choose each version in order. Back up first. When offered, **Update PiP** keeps compatible settings. **Install PiP** clears settings. Record the version and result for each row. Save custom pin changes until the last test so older versions can use the original wiring.
+
+| Done | Version | Check on the S3-Zero |
+| --- | --- | --- |
+| ☐ | [v1.0](https://adwaithjayan.github.io/PiP/?version=v1.0) | Face, touch, shake, countdown, microphone playback and Talk. |
+| ☐ | [v1.1](https://adwaithjayan.github.io/PiP/?version=v1.1) | Built-in RGB modes and optional external pixel. |
+| ☐ | [v1.2 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.1) | Connect device, original pin map, clock, swipe and 24 kHz PCM `/LUMI.WAV`. |
+| ☐ | [v1.2 Beta 2](https://adwaithjayan.github.io/PiP/?version=v1.2.0-beta.2) | Diagnostics, nickname, calibration and `/PIP/MUSIC/START.WAV`. |
+| ☐ | [v1.3 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.3.0-beta.1) | MP3, WAV, library order, pause, pet sounds and custom clips. |
+| ☐ | [v1.4 Beta 1](https://adwaithjayan.github.io/PiP/?version=v1.4.0-beta.1) | Preserved settings, scheduling, chime, alarm song, snooze and OLED motion. |
+
+Run the detailed checks below on the newest build. Earlier firmware only includes the features available at its release.
 
 ## Pet-only boot
 
@@ -28,6 +43,15 @@ These are checks to run on a physical Waveshare ESP32-S3-Zero. The boxes represe
 - [ ] Change the order and check end-of-track behavior. A mic test should be unavailable during playback and available again after stop.
 - [ ] Test a short `/PIP/SOUNDS/LOVE.WAV` with a swipe or stroke. Check that a missing clip falls back to the built-in reaction. Try the five-minute timer with music stopped.
 - [ ] If a test fails, record the firmware version, file type, sample rate, wiring, OLED message and Studio card status. Keep personal files, credentials and flash backups private.
+
+## v1.4 alarms and OLED motion
+
+- [ ] Compare v1.3 and v1.4 nickname, calibration, SD and sound settings after an app-only upgrade. Confirm alarms start disabled on a fresh install.
+- [ ] Verify UTC offset, save any changes and restart. Sync the time. Set an alarm two minutes ahead with today selected. Check the swinging bell, clock, speaker and light if enabled.
+- [ ] Tap Touch A and check the sleeping moon. Confirm a single repeat after five minutes. Press Talk and verify the alarm stops. Check that it stays off for the rest of that minute.
+- [ ] Choose a library track while paused and save it to a second slot. Stop playback and use Test alarm. Try Studio snooze and cancel. Test the numbered alarm file option with and without the file. Confirm missing audio uses the chime.
+- [ ] Restart with the card in place, verify saved alarm choices and check the clock before rescheduling. Confirm timed ringing stops after a minute. Disable test alarms when finished.
+- [ ] Verify weather setup and offline animations. With Wi-Fi connected, enable weather and check the moving scene and temperature against local conditions. Check the countdown bell separately.
 
 ## Network boot
 

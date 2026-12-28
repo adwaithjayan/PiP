@@ -6,6 +6,7 @@
 #include <cJSON.h>
 #include <sys/time.h>
 #include <atomic>
+#include "alarm_service.h"
 #include "config.h"
 #include "media.h"
 #include "settings.h"
@@ -42,22 +43,24 @@ struct Readings {
 inline Readings readings;
 class Usb {
 public:
+    AlarmService alarms;
     std::atomic<unsigned> actions{0};
     std::atomic<bool> local{false}, ready{false};
     std::atomic<int> cue{-1};
     void Start(bool offline, Card& card) {
         card_ = &card;
         card_->Init();
+        alarms.Init();
         local = offline;
         if (!usb_serial_jtag_is_driver_installed()) {
             usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
             cfg.rx_buffer_size = 2048;
-            cfg.tx_buffer_size = 2048;
+            cfg.tx_buffer_size = 4096;
             if (usb_serial_jtag_driver_install(&cfg) != ESP_OK)
                 return;
         }
         usb_serial_jtag_vfs_use_driver();
-        xTaskCreate([](void* p) { static_cast<Usb*>(p)->Loop(); }, "pip-usb", 10240, this, 2,
+        xTaskCreate([](void* p) { static_cast<Usb*>(p)->Loop(); }, "pip-usb", 12288, this, 2,
                     nullptr);
     }
 
@@ -72,7 +75,7 @@ private:
             return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "1.3.0-beta.1");
+        cJSON_AddStringToObject(root, "version", "1.4.0-beta.1");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
@@ -113,7 +116,8 @@ private:
             cJSON_AddNumberToObject(live, "rssi", ap.rssi);
         card_->Report(root, start_);
         start_ = -1;
-        char line[2016] = "\n@PIP ";
+        alarms.Report(root);
+        char line[3072] = "\n@PIP ";
         if (cJSON_PrintPreallocated(root, line + 6, sizeof(line) - 8, false)) {
             size_t size = strlen(line);
             line[size++] = '\n';
@@ -174,6 +178,30 @@ private:
             auto field = cJSON_GetObjectItemCaseSensitive(root, key);
             return Integer(field) ? field->valueint : -1;
         };
+        using Request = AlarmClock::Command;
+        if (cmd == "alarmSave") {
+            Alarm a{number("enabled"), number("minute"), number("days"), number("source")};
+            auto index = cJSON_GetObjectItemCaseSensitive(root, "index");
+            bool keep = a.source == 2 && !index;
+            if (a.source == 2 && !keep &&
+                !card_->Lookup(number("index"), number("revision"), a.track))
+                return "rescan the card and select the track again";
+            return alarms.Save(number("slot"), a, keep);
+        }
+        if (cmd == "alarmTest") {
+            int slot = number("slot");
+            if (slot < 0 || slot >= AlarmClock::Count)
+                return "invalid slot";
+            if (readings.audioBusy || (!local && !ready))
+                return "wait until PiP is idle";
+            return alarms.Command(Request(int(Request::Test1) + slot));
+        }
+        if (cmd == "snooze")
+            return alarms.Command(Request::Snooze);
+        if (cmd == "dismiss")
+            return alarms.Command(Request::Stop);
+        if (cmd == "cancelSnooze")
+            return alarms.Command(Request::Cancel);
         if (cmd == "sound") {
             SoundSettings cfg{number("order"), number("style"), number("gain"), number("custom")};
             if (!cfg.Valid())

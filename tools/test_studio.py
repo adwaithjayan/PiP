@@ -10,6 +10,9 @@ let settings={name:'Lumi',contrast:127,flip:0,address:0,micGain:100,volumeLimit:
 let config=Array.from({length:18},(_,i)=>i+1).concat([1,100,0,1,0,0,0,0,0,0]);
 window.legacyUsb=false;
 window.hasPlayer=true;
+window.hasAlarms=true;
+window.schedule={minute:-1,zone:330,ring:-1,snoozed:-1,remaining:0,
+  slots:Array.from({length:3},()=>({enabled:0,minute:420,days:127,source:0,track:''}))};
 window.audio={gain:60,style:0,order:0,custom:1,effects:true,revision:1,paused:false,index:-1};
 const tracks=['START.WAV','A.mp3','B.mp3','Test/Track.wav','<b>Test</b>.mp3','Z'.repeat(108)+'.wav'];
 Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
@@ -43,6 +46,20 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         data.player={...audio,title:tracks[audio.index]||'',count:tracks.length};
         if(audio.index>=0)Object.assign(data.live,{busy:true,card:1});
         if(d.cmd==='list')Object.assign(data.player,{start:d.start,tracks:tracks.slice(d.start,d.start+4)});
+      }
+      if(hasAlarms&&hasPlayer&&!legacyUsb){
+        data.version='1.4.0-beta.1';
+        if(d.cmd==='alarmSave'){
+          const a=schedule.slots[d.slot];
+          for(const k of ['minute','enabled','days','source'])a[k]=d[k];
+          a.track=d.source===2?(tracks[d.index]||a.track):'';
+        }
+        if(d.cmd==='sync')schedule.minute=450;
+        if(d.cmd==='alarmTest')schedule.ring=d.slot;
+        if(d.cmd==='snooze'){schedule.snoozed=schedule.ring;schedule.ring=-1;schedule.remaining=300;}
+        if(d.cmd==='cancelSnooze')schedule.snoozed=-1;
+        if(d.cmd==='dismiss')schedule.ring=-1;
+        data.alarms=schedule;
       }
       const line='device log\\n'+prefix+JSON.stringify(data)+'\\n';
       rx.enqueue(new TextEncoder().encode(line.slice(0,41)));
@@ -85,11 +102,45 @@ def check(page):
     page.click("#playPause")
     page.click('[data-player-action="next"]')
     assert page.inner_text("#nowPlaying").endswith("ZZZZ.wav")
+    navigate("alarmPage")
+    assert "Clock unset" in page.inner_text("#timeNote")
+    page.click('#alarmPage [data-cmd="sync"]')
+    assert "07:30" in page.inner_text("#deviceTime") and "+05:30" in page.inner_text("#deviceTime")
+    page.click('#alarm0 .pickTrack')
+    page.check("#alarm0 .enabled")
+    page.fill("#alarm0 .ringTime","08:17")
+    page.uncheck("#alarm0 .days label:nth-child(6) input")
+    page.uncheck("#alarm0 .days label:nth-child(7) input")
+    assert page.is_disabled("#alarm0 .tryAlarm")
+    page.click("#alarm0 .saveAlarm")
+    page.wait_for_function('document.querySelector("#alarm0 .alarmResult").textContent==="Saved and enabled"')
+    assert page.evaluate("schedule.slots[0].minute===497 && schedule.slots[0].days===31 && schedule.slots[0].track==='Z'.repeat(108)+'.wav'")
+    assert page.evaluate("sent.find(x=>x.cmd==='alarmSave').index===5 && !sent.some(x=>x.cmd==='save')")
+    page.set_viewport_size({"width":320,"height":850})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.set_viewport_size({"width":1350,"height":900})
+    navigate("storage")
     page.set_viewport_size({"width":320,"height":850})
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.set_viewport_size({"width":1350,"height":900})
     page.click('[data-player-action="prev"]')
     page.click('[data-player-action="stop"]')
+    navigate("alarmPage")
+    page.click("#alarm0 .tryAlarm")
+    page.wait_for_selector("#snooze")
+    page.click("#snooze")
+    page.wait_for_selector("#cancelSnooze")
+    assert "5:00" in page.inner_text("#alarmStatus")
+    page.click("#cancelSnooze")
+    page.wait_for_selector("#alarmAlert",state="hidden")
+    page.select_option("#alarm2 .ringSource","1")
+    page.click("#alarm2 .saveAlarm")
+    page.wait_for_selector("#alarm2 .tryAlarm:enabled")
+    page.click("#alarm2 .tryAlarm")
+    page.click("#dismiss")
+    page.wait_for_selector("#alarmAlert",state="hidden")
+    print("PASS v1.4 USB clock, weekdays, alarm song, snooze and dismiss")
+    navigate("storage")
     page.click("#backPage")
     page.select_option("#style","2")
     page.select_option("#order","3")
@@ -134,6 +185,16 @@ def check(page):
     page.wait_for_selector("#configConnect")
     assert page.is_enabled("#connect")
     print("PASS USB, diagnostics, folder request, import/export and settings readback")
+    page.evaluate("hasAlarms=false")
+    page.click("#configConnect")
+    page.wait_for_selector("#configDisconnect")
+    navigate("alarmPage")
+    assert page.is_hidden("#alarms") and page.is_visible("#alarmNeeded")
+    navigate("storage")
+    assert page.is_visible("#player")
+    page.click("#configDisconnect")
+    page.wait_for_selector("#configConnect")
+    print("PASS v1.3 fallback")
     page.evaluate("hasPlayer=false")
     page.click("#configConnect")
     page.wait_for_selector("#configDisconnect")

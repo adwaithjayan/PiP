@@ -86,3 +86,18 @@ ol{padding-left:20px}li{padding:5px 0}footer{font-size:12px;color:var(--muted);p
 #tracks button[aria-current=true]{background:var(--mint);color:var(--green);border-radius:10px}
 #tracks button span:first-child,#trackCount,#range,#audioResult{color:var(--muted);font-size:13px}
 #pager{margin-top:14px}#gain{padding:0;border:none}#gainValue{font-weight:600;color:var(--green)}
+#deviceTime{font-variant-numeric:tabular-nums;font-size:22px;letter-spacing:-.5px}
+#alarmAlert{background:#fff4dc;border-color:#f0d29a;padding-block:12px}
+#alarmAlert strong{display:flex;align-items:center;gap:9px}
+#alarmAlert svg{width:26px;height:26px;transform-origin:50% 10%}
+@media(prefers-reduced-motion:no-preference){#alarmAlert.ringing svg{animation:ring .8s ease-in-out infinite alternate}}
+@keyframes ring{0%,55%{transform:rotate(-15deg)}30%,100%{transform:rotate(15deg)}}
+.alarmSlot legend{padding:0;font-size:14px;font-weight:600}
+.alarmSlot .actions{margin-bottom:0}
+.days,.trackSelection{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 16px}
+.days label{display:flex;align-items:center;gap:8px;border-radius:10px;background:#f3f6f4;cursor:pointer;padding:10px 12px;font-weight:500}
+.days label:has(input:checked){color:#0a543f;background:var(--mint)}
+.days input[type=checkbox]{width:14px;height:14px}
+.trackSelection span{overflow-wrap:anywhere}
+.alarmResult,.trackSelection span{color:var(--body);font-size:14px}
+.alarmSlot>.row .check{margin:0}

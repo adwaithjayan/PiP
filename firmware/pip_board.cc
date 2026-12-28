@@ -14,6 +14,7 @@
 #include "media.h"
 #include "peripherals.h"
 #include "pixels.h"
+#include "scenes.h"
 #include "settings.h"
 #include "usb.h"
 #include "wifi_board.h"
@@ -193,6 +194,9 @@ private:
     Card card_;
     Page page_ = static_cast<Page>(Config()[Options::StartPage]);
     int64_t face_until_ = 0;
+    Alarm ringing_{};
+    int ring_ = -1;
+    int64_t chime_at_ = 0, snooze_until_ = 0;
     Card::State card_last_ = Card::State::Stopped;
     Button talk_, up_, down_, pad_;
     Behavior brain_;
@@ -256,11 +260,53 @@ private:
             display_.ShowNotification(mirror_ ? "CASE LED ON" : "CASE LED OFF", 2000);
         }
     }
+    void Alarms(unsigned& event, DeviceState state, int64_t now) {
+        using Cmd = AlarmClock::Command;
+        int before = ring_;
+        Cmd touch = Cmd::None;
+        if (before >= 0) {
+            if (event & (Talk | Hold | PadTalk))
+                touch = Cmd::Stop;
+            else if (event & Tap)
+                touch = Cmd::Snooze;
+        }
+        bool snoozed = false;
+        ring_ = usb_.alarms.Tick(now, touch, ringing_, before, snoozed);
+        if (before >= 0 || ring_ >= 0) {
+            event &= ~(Talk | Hold | Tap | Shake | Cuddle | Timer | PadTalk | Music | CyclePage |
+                       MicTest | TestSpeaker | Train | MakeFolders | CheckCard);
+        }
+        if (ring_ != before) {
+            if (before >= 0)
+                card_.Silence();
+            snooze_until_ = snoozed ? now + 2600 : 0;
+            chime_at_ = now;
+        }
+        if (ring_ < 0)
+            return;
+        if (card_.Playing())
+            card_.Jump(-2);
+        if (now < chime_at_ || card_.Busy() || mic_.Current(now) != Phase::Pet ||
+            !Application::GetInstance().GetAudioService().IsPlaybackIdle())
+            return;
+        if (local_only_)
+            card_.Ring(ring_, ringing_);
+        else if (state == kDeviceStateIdle && !PersonalVoice().Step()) {
+            Application::GetInstance().Schedule([] {
+                auto& app = Application::GetInstance();
+                if (app.GetDeviceState() == kDeviceStateIdle &&
+                    app.GetAudioService().IsPlaybackIdle())
+                    app.PlaySound(Lang::Sounds::OGG_POPUP);
+            });
+        }
+        chime_at_ = now + 1850;
+    }
     void Controls(unsigned& event, DeviceState state, bool online, int64_t now) {
         auto& app = Application::GetInstance();
         bool idle = online && state == kDeviceStateIdle;
         usb_.ready = idle;
         event |= usb_.actions.exchange(0);
+        Alarms(event, state, now);
         if (event & TestDisplay)
             display_test_ = now + 3000;
         if (event & TestLight)
@@ -368,7 +414,7 @@ private:
                 card_.Jump(-1);
             event &= ~(Tap | Talk);
         }
-        if (direction)
+        if (direction && ring_ < 0)
             event |= Cuddle;
         if (event & (Cuddle | Tap | Shake))
             face_until_ = now + 2800;
@@ -435,8 +481,8 @@ private:
                 break;
         }
         // Keep gesture sounds out of any active voice stream.
-        if (!local_only_ && Active().effects && !card_.Busy() && mic_.Current(now) == Phase::Pet &&
-            (event & (Tap | Shake | Cuddle)) &&
+        if (ring_ < 0 && !local_only_ && Active().effects && !card_.Busy() &&
+            mic_.Current(now) == Phase::Pet && (event & (Tap | Shake | Cuddle)) &&
             (s == kDeviceStateIdle || s == kDeviceStateWifiConfiguring)) {
             app.Schedule([event] {
                 auto& a = Application::GetInstance();
@@ -468,18 +514,10 @@ private:
                 snprintf(buf, sizeof(buf), "SYNC BY USB OR WI-FI");
             frame_.Text(buf, 48);
         } else {
-            frame_.Text("WEATHER", 2);
-            if (!Config()[Options::Weather])
-                frame_.Text("SET LOCATION BY USB", 27);
-            else if (!online_)
-                frame_.Text("NEEDS WI-FI", 27);
-            else {
-                if (forecast_.Valid()) {
-                    snprintf(buf, sizeof(buf), "%d C", forecast_.Temperature());
-                    frame_.Text(buf, 16 + (t.tm_min % 3), 3);
-                }
-                frame_.Text(forecast_.Condition(), 45);
-            }
+            int code = !Config()[Options::Weather] ? int(Scenes::Disabled)
+                       : !online_                  ? int(Scenes::Offline)
+                                                   : forecast_.Code();
+            Scenes::Weather(frame_, now, code, forecast_.Temperature(), forecast_.Day());
         }
         if (timer_.Seconds(now)) {
             int seconds = timer_.Seconds(now);
@@ -489,7 +527,14 @@ private:
     }
     void Paint(const Pose& pose, const Message& msg, DeviceState s, int64_t now) {
         frame_.Reset();
-        if (s == kDeviceStateWifiConfiguring && now < setup_until_) {
+        if (ring_ >= 0 && s != kDeviceStateUpgrading) {
+            Scenes::Bell(frame_, now, ring_,
+                         AlarmClock::LocalMinute(time(nullptr), Config()[Options::Zone]));
+        } else if (now < snooze_until_) {
+            Scenes::Bell(frame_, now, 0, 0, true);
+        } else if (now < lights_.alarm_until && s != kDeviceStateUpgrading) {
+            Scenes::Bell(frame_, now, -1, 0);
+        } else if (s == kDeviceStateWifiConfiguring && now < setup_until_) {
             frame_.Text(ap_name_, 1, 2);
             frame_.Text("WI-FI PASSWORD", 20);
             frame_.Text(pass_, 31);
@@ -589,8 +634,8 @@ private:
             auto pose = brain_.Step(now, event, phase, !online || msg.error, msg.mood,
                                     g_kendev_audio_peak.exchange(0), Active().nap);
             int sound = usb_.cue.exchange(-1);
-            if (local_only_ && Active().effects && !card_.Busy() && phase == Phase::Pet &&
-                !(event & TestSpeaker) &&
+            if (ring_ < 0 && local_only_ && Active().effects && !card_.Busy() &&
+                phase == Phase::Pet && !(event & TestSpeaker) &&
                 Application::GetInstance().GetAudioService().IsPlaybackIdle()) {
                 if (sound < 0 && (event & (Tap | Cuddle | Shake | Hold))) {
                     Cue cue = Cue::Smile;
@@ -611,7 +656,7 @@ private:
                 if (sound >= 0)
                     card_.Toggle(Card::Action::Effect, Cue(sound));
             }
-            readings.audioBusy = card_.Busy() || mic_.Current(now) != Phase::Pet ||
+            readings.audioBusy = ring_ >= 0 || card_.Busy() || mic_.Current(now) != Phase::Pet ||
                                  !Application::GetInstance().GetAudioService().IsPlaybackIdle();
             readings.online = online;
             readings.oled = bus_.Oled();
@@ -624,7 +669,9 @@ private:
                               (state == kDeviceStateActivating && msg.code[0]);
             lights_.timer = timer_.Seconds(now) > 0;
             auto color = LightColor(now, pose, lights_);
-            if (now < light_test_) {
+            if (ring_ >= 0 && state != kDeviceStateUpgrading && lights_.mode != LightMode::Off)
+                color = Pulse({24, 17, 0}, now, 900, 14);
+            else if (now < light_test_) {
                 int ms = int(light_test_ - now);
                 color = ms > 2000 ? Rgb{22, 0, 0} : ms > 1000 ? Rgb{0, 22, 0} : Rgb{0, 0, 22};
             }
