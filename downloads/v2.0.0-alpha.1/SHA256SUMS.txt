@@ -1,0 +1,4 @@
+4feaeb37fd247e665c9ff45de167818086b91ee706d6a12d8f3b45ead7ba63d0  Pip-S3-Zero.bin
+d0bd17a7f3877d6fdf339ad7d9da8af70d7b43f1ce719e2ec768ae341f4bb97a  Install-Pip.html
+c3d8590475da3cc6b82d434d6cc36a8d18c28880ddd3466bd052c6b41e21e7df  Hardware-checklist.txt
+93f05fdde43939a3ebc4521d059c397bf9367062f66ccb50ec1725f3b3bf7b80  PiP-2.0.0-alpha.1-Kit.zip
