@@ -15,14 +15,19 @@ def main():
     verified = {}
     for item in versions:
         tag = item["tag"]
-        if not re.fullmatch(r"v\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?", tag):
+        if not re.fullmatch(r"v\d+\.\d+(?:\.\d+)?(?:-(?:alpha|beta)\.\d+)?", tag):
             raise ValueError("Invalid tag")
         image = subprocess.check_output([
             "curl", "--proto", "=https", "--proto-redir", "=https", "--location",
             "--fail", "--silent", "--show-error", "--retry", "3", "--max-time", "120",
             f"{REPO}/{tag}/{FILE}",
         ])
-        if not 0x300000 < len(image) <= 0x400000 or sha256(image).hexdigest() != item["sha256"]:
+        # v2 has no speech model partition payload, so its merged image is smaller.
+        size_ok = (0x10040 < len(image) <= 0x300000 if tag.startswith("v2.")
+                   else 0x300000 < len(image) <= 0x400000)
+        if (not size_ok or image[0] != 0xe9 or image[0x10000] != 0xe9
+                or image[12] != 9 or image[0x1000c] != 9
+                or sha256(image).hexdigest() != item["sha256"]):
             raise ValueError(f"Release mismatch for {tag}")
         verified[tag] = image
         print("Verified", tag, item["sha256"])

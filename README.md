@@ -5,13 +5,13 @@
 **2.0.0-alpha.1 · Hardware testing in progress**
 PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. The S3 runs the entire pet. No AI, microphone capture, speech models, pairing or assistant account. The speaker plays music, alarm sounds and local pet chirps.
 
-This development branch targets the **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. The [v1.5.0 source backup](https://github.com/adwaithjayan/PiP/tree/backup/v1.5.0) and [stable flasher](https://adwaithjayan.github.io/PiP/) stay available separately. The stable flasher installs the older voice-enabled firmware.
+The `main` branch develops PiP 2 for the **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. The [finished v1.5 source](https://github.com/adwaithjayan/PiP/tree/release/v1.5) stays at the original v1.5.0 commit. [PiP 1.5 Stable](https://github.com/adwaithjayan/PiP/releases/tag/v1.5.0) is the final voice-enabled version.
 
 [Hardware checklist](docs/hardware-check.md) · [Wiring](#default-wiring) · [Build instructions](#build-and-test)
 
 ## Install this alpha
 
-1. Open the extracted **Install-Pip.html** from the PiP 2.0 kit in desktop Chrome or Edge. The firmware is inside the page. Confirm it says **v2.0.0-alpha.1**.
+1. Open the extracted **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.1/PiP-2.0.0-alpha.1-Kit.zip) in desktop Chrome or Edge. The firmware is inside the page. Confirm it says **v2.0.0-alpha.1**.
 2. Use a USB data cable. Select **Connect to flash → Save backup**. Keep the 4 MB backup private. It can contain credentials and old account data.
 3. For an exact v1.5.0 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
 4. After verification, press RESET. The first v2 boot starts with Wi-Fi off. Choose **Connect device** in this kit to edit settings.

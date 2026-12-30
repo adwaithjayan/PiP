@@ -1,5 +1,11 @@
 [
   {
+    "tag": "v2.0.0-alpha.1",
+    "label": "v2.0.0-alpha.1",
+    "sha256": "4feaeb37fd247e665c9ff45de167818086b91ee706d6a12d8f3b45ead7ba63d0",
+    "commit": "218d7fe09746b435155c01b092dc3a2b9abc682b"
+  },
+  {
     "tag": "v1.5.0",
     "label": "v1.5.0",
     "sha256": "be07662958e539d9d7718f975df3b0065a7c3bf9389c28bcb63abbc0711bf440",

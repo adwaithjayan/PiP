@@ -4,4 +4,4 @@ Use the [build and test guide](README.md#build-and-test) for ESP-IDF and the sel
 
 Test the affected device logic and editor. Report which [hardware checks](docs/hardware-check.md) ran on a real board. Keep backups, credentials, URLs with tokens, location data and generated builds out of commits.
 
-The main branch hosts stable PiP 1.x source. Keep development for 2.0 on its own branch until hardware validation is complete.
+Develop PiP 2 on `main`. The `release/v1.5` branch preserves the final voice-enabled release at `v1.5.0`. Keep it unchanged. Mark 2.0 builds as prereleases until hardware validation is complete.

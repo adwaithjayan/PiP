@@ -26,7 +26,7 @@ jobs:
           curl --fail --silent --show-error --retry 3 "https://raw.githubusercontent.com/$GH_REPO/$GITHUB_SHA/flasher/releases.json" -o versions.json
           jq -r '.[] | [.tag,.sha256,.commit] | @tsv' versions.json > uploads.tsv
           while read -r tag sha commit; do
-            [[ "$tag" =~ ^v[0-9]+[.][0-9]+([.][0-9]+)?(-beta[.][0-9]+)?$ ]]
+            [[ "$tag" =~ ^v[0-9]+[.][0-9]+([.][0-9]+)?(-(alpha|beta)[.][0-9]+)?$ ]]
             [[ "$sha" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
             file=Pip-S3-Zero.bin
             assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
