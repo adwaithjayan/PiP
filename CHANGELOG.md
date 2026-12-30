@@ -1,5 +1,10 @@
 # PiP releases
 
+## PiP Studio
+
+- Choose 2.0 Alpha, 1.5 Stable, 1.0 or 0.5 under Firmware. USB settings open in the matching 1.5 or 2.0 editor.
+- The finished v1.5.0 source is preserved on `release/v1.5`. Development continues on `main`.
+
 ## v2.0.0-alpha.1 · Development
 
 - Standalone ESP-IDF build for the Waveshare S3-Zero. No local or cloud AI, microphone input or assistant account.

@@ -514,6 +514,7 @@ function state(data){
 }
 function connected(){
   const on=!!device;
+  lockPicker(on||opening||busy||!!loader);
   $('configConnect').hidden=on;
   $('configDisconnect').hidden=!on;
   $('configDisconnect').disabled=saving;
@@ -596,12 +597,13 @@ $('configConnect').onclick=async()=>{
   if(opening||port||busy||loader)return;
   opening=true;connected();note('');
   try{
-    const p=await navigator.serial.requestPort();
+    const p=site?await site.requestDevice():await navigator.serial.requestPort();
     await p.open({baudRate:115200,bufferSize:8192});
     port=p;
     reader=p.readable.getReader();writer=p.writable.getWriter();reading=listen();
     note('Reading settings from PiP…');
     const data=await send('read',{},false,3500);
+    if(site && await routeDevice(data,p))return;
     if(!data.version?.startsWith('2.')||data.schema!==2)throw Error('Open the v1 Studio for this device. This installer edits PiP 2.0 only.');
     allowRX(typeof data.onboard==='boolean');
     validate(data.config,data.profile);

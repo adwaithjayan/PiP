@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 
-OUT = Path(__file__).resolve().parents[1] / "flasher" / "out"
+OUT = Path(__file__).resolve().parents[1] / "flasher" / "out" / "site"
 REPO = "https://github.com/adwaithjayan/PiP/releases/download"
 FILE = "Pip-S3-Zero.bin"
 

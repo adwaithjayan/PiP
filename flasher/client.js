@@ -9,17 +9,54 @@ const available = Boolean(navigator.serial && globalThis.crypto?.subtle);
 const repo = 'https://github.com/adwaithjayan/PiP';
 const currentTag = 'v'+VERSION;
 const bundled = Boolean($('firmware').textContent.trim());
-const releases = RELEASES;
-let localImage;
+// The offline kit includes just the current build. The hosted picker also
+// switches to the archived editor when it targets a first-generation device.
+const site=typeof studioHost==='undefined'?null:studioHost;
+const releases = site?.catalog||RELEASES;
+let localImage=site?.file||null;
 const descriptions = {
-  [currentTag]:['Alpha 1','Wi-Fi desk pet','No AI or microphone. Enable Wi-Fi for time sync, weather and your own music. This build is for hardware testing.']
+  [currentTag]:['Alpha 1','Wi-Fi desk pet · No AI','No microphone or AI. Enable Wi-Fi for weather, time sync and personal music. Alpha 1 is for hardware testing.'],
+  'v1.5.0':['Stable','Voice assistant · Final 1.x','Finished 1.5 release with XiaoZhi voice chat, wake phrases, music and alarms. Online chat sends audio to XiaoZhi.'],
+  'v1.0.0':['RGB','RGB lighting','Original desk pet with onboard and external lighting, fixed pins and online voice chat.'],
+  'v0.5.0':['Original','Original OLED pet','Touch and motion reactions, a timer and online voice chat. Fixed pins, no RGB lighting.']
 };
 const pickers = [];
-let selected=releases[0];
+let selected=site?.selection||releases[0];
+const isPet=r=>r.tag===currentTag;
+function changeVersion(r,file=null) {
+  $('version').value=selected.tag;
+  if(!r || busy || loader || port || opening || closing)return;
+  if(site && isPet(r)!==isPet(selected)){
+    if((dirty||songDirty()||playlistPanel.unsaved||alarmDirty()||audioDirty) &&
+       !confirm('Switching firmware editors discards unsaved edits. Continue?'))return;
+    site.mount(r,file);
+    return;
+  }
+  selectVersion(r,file);
+  if(site)site.remember(r);
+}
+// Only the read handshake has run so far. Reuse the same permitted port
+// with the matching editor before enabling any device-specific writes.
+async function routeDevice(data,picked){
+  const version=String(data.version||'');
+  const target=version.startsWith('2.')?site.pet:version.startsWith('1.')?site.classic:null;
+  if(!target)throw Error('Unsupported PiP firmware. Check the version on your device.');
+  if(isPet(target)===isPet(selected))return false;
+  if(playlistPanel.unsaved||songDirty()||dirty||alarmDirty()||audioDirty)
+    throw Error('Save your edits, then choose '+target.label+' in Firmware before connecting.');
+  await shutdown('');
+  site.mount(target,null,picked);
+  return true;
+}
+function lockPicker(locked){
+  $('version').disabled=locked;
+  for(const b of pickers)b.disabled=locked;
+}
 for(const r of releases){
   const [, title, summary] = descriptions[r.tag];
-  r.notes=repo+'/tree/v2-no-ai';
-  r.download='data:application/octet-stream;base64,'+$('firmware').textContent.trim();
+  r.notes=site?repo+'/releases/tag/'+r.tag:repo+'/tree/v2-no-ai';
+  r.download=site?repo+'/releases/download/'+r.tag+'/Pip-S3-Zero.bin':
+    'data:application/octet-stream;base64,'+$('firmware').textContent.trim();
   $('version').add(new Option(r.label+'  ·  '+title, r.tag));
   const card=document.createElement('div');
   card.className='releaseRow';
@@ -27,47 +64,50 @@ for(const r of releases){
   card.querySelector('b').textContent=r.label;
   card.querySelector('h3').textContent=title;
   card.querySelector('p').textContent=summary;
-  card.querySelector('a').href=r.download;card.querySelector('a').download='PiP-'+VERSION+'.bin';
+  card.querySelector('a').href=r.download;
+  if(bundled)card.querySelector('a').download='PiP-'+VERSION+'.bin';
   card.querySelector('a').setAttribute('aria-label','Download '+r.label+' .bin');
   const btn=card.querySelector('button');
   btn.dataset.tag=r.tag;
   btn.setAttribute('aria-label','Select '+r.label);
   btn.onclick=()=>{
     if(busy||loader)return;
-    selectVersion(r);
+    changeVersion(r);
     $('firmwareChoice').scrollIntoView({block:'center'});
     $('version').focus();
   };
   pickers.push(btn);
   $('releaseList').append(card);
 }
-function selectVersion(r) {
+function selectVersion(r,file=null) {
   selected=r;
-  localImage=null;
-  $('localFile').textContent='Use downloaded .bin';
+  localImage=file;
+  $('localFile').textContent=file?'Clear local file':'Use downloaded .bin';
   image=null;
   $('version').value=r.tag;
   $('target').textContent='PiP '+r.label;
   $('channel').textContent=descriptions[r.tag][0];
-  $('channel').className='tag '+(r.tag===currentTag?'':'original');
+  $('channel').className='tag '+(isPet(r)?'beta':r.tag==='v1.5.0'?'':'original');
   for(const b of pickers) {
     b.setAttribute('aria-pressed',b.dataset.tag===r.tag);
     b.textContent=b.dataset.tag===r.tag?'Selected':'Choose';
   }
   $('summary').textContent=descriptions[r.tag][2];
   $('notes').href=r.notes;
-  $('binLink').href=r.download;$('binLink').download='PiP-'+VERSION+'.bin';
+  $('binLink').href=r.download;
+  if(bundled)$('binLink').download='PiP-'+VERSION+'.bin';
   $('binLink').textContent='Download '+r.label+' .bin';
   $('checksum').textContent=r.sha256;
-  $('wireInfo').textContent='These are the default pins. Check Hardware for any saved changes.';
+  const fixed=['v0.5.0','v1.0.0'].includes(r.tag);
+  if($('ssid'))$('ssid').textContent=fixed?'Pip-XXXX':'PiP-XXXX';
+  $('wireInfo').textContent=fixed?'Fixed pin layout for '+r.label+'. The USB settings editor requires PiP 1.5 or 2.0.':
+    'These are the default pins. Check Hardware for any saved changes.';
   chooseWrite(false);
-  if(available) info('Use a USB data cable and desktop Chrome or Edge. Connecting to flash restarts PiP.');
+  if(file)info('Verified local PiP '+r.label+' firmware. Connect to flash.','good');
+  else if(available)info('Use a USB data cable and desktop Chrome or Edge. Connecting to flash restarts PiP.');
 }
-$('version').onchange=()=>{
-  if(!busy&&!loader)selectVersion(releases.find(r=>r.tag===$('version').value));
-  else $('version').value=selected.tag;
-};
-selectVersion(selected);
+$('version').onchange=()=>changeVersion(releases.find(r=>r.tag===$('version').value));
+selectVersion(selected,localImage);
 $('localFile').onclick=()=>{
   if(busy||loader||port)return;
   if(localImage)selectVersion(selected);
@@ -84,13 +124,10 @@ $('chooseFile').onchange=async()=>{
     const sha=await hash(data);
     const match=releases.find(r=>r.sha256===sha);
     if(!match)throw Error('This file does not match a supported PiP release.');
-    selectVersion(match);
-    localImage=data;
-    $('localFile').textContent='Clear local file';
-    info('Verified local PiP '+match.label+' firmware. Connect to flash.', 'good');
+    ui(false);
+    return changeVersion(match,data);
   } catch(e) {
     info('File rejected. '+e.message,'error');
-  } finally {
     ui(false);
   }
 };
@@ -101,9 +138,8 @@ function info(text, style='') {
 }
 function ui(running) {
   busy = running;
-  $('version').disabled=busy||!!loader;
+  lockPicker(busy||!!loader);
   $('localFile').disabled=busy||!!loader||!available;
-  for(const b of pickers)b.disabled=busy||!!loader;
   $('configConnect').disabled=busy||!!loader||!available;
   $('connection').textContent=loader?'Flash mode':'Disconnected';
   $('connection').className=loader?'online':'';
@@ -130,7 +166,8 @@ function chooseWrite(update) {
   updateOnly = update;
   $('agree').checked = false;
   $('warning').textContent = update
-    ? 'Compatible PiP found. This writes only the app and keeps settings. Existing data, including inactive v1 settings, remains in flash.'
+    ? (isPet(selected)?'Compatible PiP found. This writes only the app and keeps settings. Existing data, including inactive v1 settings, remains in flash.':
+       'Compatible PiP found. Update PiP keeps settings. PiP 0.5 and 1.0 always use the original pins.')
     : fullWarning;
   $('install').textContent = update ? 'Update PiP' : 'Install PiP';
 }
@@ -142,6 +179,16 @@ async function matchesPip(backup) {
   // Check the known v1.5 image (including its bootloader and assets) or this
   // exact build. Never assume an unknown firmware's saved pin layout is safe.
   if(backup.length!==bytes4MB || !image.subarray(0x8000,0x9000).every((v,i)=>backup[0x8000+i]===v))return false;
+  if(!isPet(selected)){
+    // A v1 image also needs matching speech assets. A v2 board cannot
+    // safely downgrade by writing the application alone.
+    const previous=backup.slice(0,image.length);
+    previous.fill(0xff,0x9000,0x10000);
+    const digest=await hash(previous);
+    return site.legacyHashes.has(digest) &&
+      image.subarray(0,0x9000).every((v,i)=>v===previous[i]) &&
+      image.subarray(0x300000).every((v,i)=>v===previous[0x300000+i]);
+  }
   const normalized=backup.slice();
   normalized.fill(0xff,0x9000,0x10000);
   if(await hash(normalized.subarray(0,3706829))==='be07662958e539d9d7718f975df3b0065a7c3bf9389c28bcb63abbc0711bf440')return true;
@@ -156,9 +203,15 @@ async function validateImage(release) {
   } else if(bundled && release.tag===currentTag){
     data=Uint8Array.from(atob($('firmware').textContent.trim()),c=>c.charCodeAt(0));
   } else {
-    throw Error('Open the self-contained PiP 2 installer.');
+    // Same-origin copies of the release bytes avoid the GitHub redirect's CORS policy.
+    info('Downloading PiP '+release.label+'…');
+    const url='downloads/'+release.tag+'/Pip-S3-Zero.bin';
+    const res=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(45000)});
+    if(!res.ok)throw Error('Download failed. Get the .bin from the release and use the local file option.');
+    data=new Uint8Array(await res.arrayBuffer());
   }
   if (data.length <= 0x10040 || data.length > bytes4MB ||
+      isPet(release)!==(data.length<=0x300000) ||
       data[0] !== 0xe9 || data[12] !== 9 || data[65536] !== 0xe9 || data[65548] !== 9 ||
       await hash(data) !== release.sha256)
     throw Error('The '+release.label+' S3 image is incomplete or changed. Reload PiP Studio.');

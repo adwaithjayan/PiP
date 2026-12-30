@@ -7,17 +7,19 @@ PiP reacts to touch and movement, plays music and shows a clock, weather and ala
 
 The `main` branch develops PiP 2 for the **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. The [finished v1.5 source](https://github.com/adwaithjayan/PiP/tree/release/v1.5) stays at the original v1.5.0 commit. [PiP 1.5 Stable](https://github.com/adwaithjayan/PiP/releases/tag/v1.5.0) is the final voice-enabled version.
 
+[Open PiP 2.0 Alpha in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
+
 [Hardware checklist](docs/hardware-check.md) · [Wiring](#default-wiring) · [Build instructions](#build-and-test)
 
 ## Install this alpha
 
-1. Open the extracted **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.1/PiP-2.0.0-alpha.1-Kit.zip) in desktop Chrome or Edge. The firmware is inside the page. Confirm it says **v2.0.0-alpha.1**.
+1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.1**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.1/PiP-2.0.0-alpha.1-Kit.zip) and open it in the same browser. The kit includes the firmware.
 2. Use a USB data cable. Select **Connect to flash → Save backup**. Keep the 4 MB backup private. It can contain credentials and old account data.
 3. For an exact v1.5.0 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
-4. After verification, press RESET. The first v2 boot starts with Wi-Fi off. Choose **Connect device** in this kit to edit settings.
+4. After verification, press RESET. The first v2 boot starts with Wi-Fi off. Choose **Connect device** in Studio to edit settings. The website detects a running 1.5 or 2.0 device and opens the matching editor. Disconnect USB in Studio before switching versions.
 5. For manual recovery, hold BOOT, tap RESET, then release BOOT. The merged BIN starts at **0x0** and overwrites settings. Keep it separate from your private backup.
 
-To return to v1.5.0, use its original installer and reapply your settings or restore your own full backup on the same board. A rollback re-enables the older voice features.
+To return to v1.5.0, select [v1.5.0 Stable](https://adwaithjayan.github.io/PiP/?version=v1.5.0) for a full install and reapply your settings or restore your own full backup on the same board. A rollback re-enables the older voice features.
 
 ## Play with PiP
 
@@ -110,7 +112,7 @@ The OLED shows the track name. PiP indexes up to 96 files, including one level o
 
 ### Expression sounds
 
-Open **Pet & touch** to try each sound at low volume. The main sound switch takes effect after saving and restarting. In **MicroSD**, choose Gentle, Bright or Robotic and adjust the expression volume. Built-in sounds work without a card. While a song is playing or paused, PiP suppresses pet sounds and mic tests.
+Open **Pet & touch** to try each sound at low volume. The main sound switch takes effect after saving and restarting. In **MicroSD**, choose Gentle, Bright or Robotic and adjust the expression volume. Built-in sounds work without a card. While a song is playing or paused, PiP suppresses pet sounds.
 
 To replace a sound, enable custom WAV files and add a 16-bit PCM clip under `/PIP/SOUNDS/`. PiP uses up to one second per clip and falls back to its built-in sound for missing files.
 
@@ -140,6 +142,16 @@ python3 tools/test_studio.py
 ```
 
 Studio tests use Python Playwright and Chromium. The output files are `.build/s3/merged-binary.bin` and `flasher/out/Install-Pip.html`. Use the exact v1.5.0 release BIN with `python3 tools/test_installer.py /path/to/Pip-S3-Zero.bin` for the simulated upgrade test. None of the tests flashes a board.
+
+To build the public multi-version site, use a Git checkout that includes the original 1.5 commit. A shallow checkout can fetch it with `git fetch origin refs/heads/release/v1.5`. After installing the dependencies above, run these commands from the repository root.
+
+```sh
+npm --prefix flasher run site
+python3 tools/sync_releases.py
+python3 tools/test_site.py
+```
+
+The hosted build in `flasher/out/site/` uses the archived 1.5 editor and the current 2.0 editor. Downloads are verified copies of GitHub release attachments. The offline installer contains just the build being tested.
 
 The firmware is a standalone ESP-IDF application. Its entry point is [firmware/pip.cc](firmware/pip.cc). Dependencies are recorded in [dependencies.lock](dependencies.lock). The previous XiaoZhi framework checkout and patch step are no longer required.
 
