@@ -1,5 +1,11 @@
 # PiP releases
 
+## v2.0.0-alpha.2 · Hardware testing
+
+- Scan both pads every 5 ms with immediate visual feedback. Remove the post-gesture lockout and the gap between strokes and holds. Add a wink for Touch B and directional swipes.
+- Teach four local commands with a physical Action press for each example. PiP stores sound patterns on the device. USB Studio supports teaching, cancellation, removal and microphone gain.
+- Keep Alpha 1 available for installations without microphone input.
+
 ## PiP Studio
 
 - Choose 2.0 Alpha, 1.5 Stable, 1.0 or 0.5 under Firmware. USB settings open in the matching 1.5 or 2.0 editor.

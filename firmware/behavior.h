@@ -26,6 +26,11 @@ enum Event : unsigned {
     ClockPage = 1 << 14,
     WeatherPage = 1 << 15,
     Offline = 1 << 16,
+    Contact = 1 << 17,
+    WinkTap = 1 << 18,
+    Hug = 1 << 26,
+    SwipeRight = 1 << 27,
+    SwipeLeft = 1 << 30,
     Music = 1 << 19,
     DoubleTap = 1 << 20,
     TestDisplay = 1 << 21,
@@ -158,6 +163,8 @@ public:
                 calm_at_ = 0;
                 fond_until_ = now + 45000;
                 React(now, Mood::Love, 2800);
+            } else if (events & WinkTap) {
+                React(now, Mood::Wink, 1800);
             } else if (events & Tap) {
                 constexpr Mood greetings[] = {Mood::Happy, Mood::Love, Mood::Wink, Mood::Surprise};
                 if (returning) {

@@ -81,7 +81,7 @@
 </section>
 <section><h2>Quick controls</h2>
 <div class="actions"><button data-cmd="face">Show face</button><button data-cmd="clock">Show clock</button><button data-cmd="weather">Show weather</button><button data-cmd="pet">Disable Wi-Fi and restart</button></div>
-<p>Wi-Fi is optional. PiP stays offline after a reset until you enable Wi-Fi or save a network. The microphone stays unused in both modes.</p>
+<p>Wi-Fi is optional. PiP stays offline after a reset until you enable Wi-Fi or save a network. Offline voice commands are optional in Alpha 2. Enable them under Pet &amp; touch.</p>
 <div class="actions" data-b2 hidden><button data-cmd="online">Enable Wi-Fi and restart</button><button data-cmd="setup">Open phone setup</button></div></section>
 <section data-b2 hidden><h2>Change Wi-Fi</h2>
 <p>Save a preferred 2.4 GHz network over USB. PiP tries it on the next normal restart. A wrong password can replace the saved one. No connection test runs here.</p>
@@ -114,12 +114,20 @@
 
 
 
-<section data-v2><h2>Audio calibration</h2><div class="fields"><input type="hidden" id="micGain"><input type="hidden" id="wake"><label>Maximum volume (%)<input id="volumeLimit" type="number"></label></div><p>Check levels after restarting. Lower the gain if speech sounds distorted.</p></section>
+<section data-v2><h2>Audio calibration</h2><div class="fields"><label data-commands>Microphone gain (%)<input type="number" id="micGain"></label><input type="hidden" id="wake"><label>Maximum volume (%)<input id="volumeLimit" type="number"></label></div><p>Check levels after restarting. Lower the gain if speech sounds distorted.</p></section>
 </article>
 <article id="petPage" hidden>
 <section><h2>Affection gestures</h2><label class="check"><input id="second" type="checkbox">Use two TTP223 pads for swipes</label>
-<section><h2>Pet name</h2><label>Nickname on the clock<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label></section><p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. On v2.0.0-alpha.1, touch both pads together while PiP is idle for a hug with floating hearts. A swipe still gives the usual heart reaction.</p>
+<section><h2>Pet name</h2><label>Nickname on the clock<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label></section><p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. Touch both together for a hug. In Alpha 2, a solo tap on B gives a wink. If A feels slow, check Diagnostics for pad readings and disable the second pad when using just one.</p>
 <div class="fields" data-v2><label>Minimum stroke (ms)<input type="number" id="stroke"></label><label>Swipe window (ms)<input type="number" id="swipe"></label></div></section>
+<section id="localCommands" data-commands>
+<h2>Offline voice commands</h2>
+<p>Optional · Alpha 2 only. Use an INMP441 with L/R grounded. Stop playback, choose a command and select Teach. Press the physical Action button once. Say a short phrase when the OLED says <b>SPEAK NOW</b>. Repeat for three accepted samples.</p>
+<p>Use your own distinct phrases in any language. After training, press Action once to give one command. The microphone runs only for that short sample. PiP saves sound patterns on the board. Audio stays local. Forget all taught commands to restore hearts on Action.</p>
+<div id="commandRows"></div>
+<p id="commandState" role="status">Connect Alpha 2 by USB to teach PiP.</p>
+<button id="cancelTeach" type="button" hidden>Cancel training</button>
+</section>
 <section data-v2><h2>Pet behavior</h2><div class="fields"><label>Shake threshold (counts)<input type="number" id="shake"></label><label>Nap after (seconds)<input type="number" id="nap"></label></div>
 <label class="check"><input id="effects" type="checkbox">Play sounds for taps, shakes and affection</label>
 <p>The nap timer applies to the face screen. Save and restart to change the main sound switch.</p></section>
@@ -186,7 +194,7 @@
 <button class="primary" id="save" type="submit" disabled>Save to PiP</button></div>
 </form>
 <article id="alarmPage" hidden>
-<section id="alarmNeeded"><h2>Scheduled alarms</h2><p>Connect PiP running v2.0.0-alpha.1 to set up to three weekly alarms. Each has its own sound and repeat days.</p><button data-go="installPage">Choose firmware</button></section>
+<section id="alarmNeeded"><h2>Scheduled alarms</h2><p>Connect PiP running v2.0.0-alpha.2 to set up to three weekly alarms. Each has its own sound and repeat days.</p><button data-go="installPage">Choose firmware</button></section>
 <div id="alarms" hidden>
 <section>
 <div class="row"><div><small>LOCAL TIME ON PIP</small><strong id="deviceTime"></strong></div>
@@ -273,7 +281,7 @@
 </div>
 </article>
 __GUIDE__
-<footer><span>PiP Studio · v2.0.0-alpha.1</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v2.0.0-alpha.2</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

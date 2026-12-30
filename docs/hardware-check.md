@@ -1,4 +1,4 @@
-# PiP 2.0 Alpha 1 · Hardware checklist
+# PiP 2.0 Alpha 2 · Hardware checklist
 
 Use the **2.0 installer** on the Waveshare ESP32-S3-Zero. Check the wiring with power disconnected and start with low speaker volume. Disconnect for unusual heat, smoke or repeated resets. Never post your flash backup, passwords, location or track URLs.
 
@@ -9,6 +9,14 @@ Use the **2.0 installer** on the Waveshare ESP32-S3-Zero. Check the wiring with 
 - [ ] In Studio, verify the saved pins and idle status. Make sure Wi-Fi stays off across a power cycle before saving a network.
 - [ ] Try tap, double tap, nap and wake, quick strokes and two-pad hugs if fitted. Shake twice 3 to 8 seconds apart, then stroke. Check the dizzy, grumpy and affectionate reactions.
 - [ ] Check pet sounds, speaker level, onboard LED and optional external LED. Try the OLED and LED checks in Diagnostics.
+
+## Touch and voice
+
+- [ ] Open Diagnostics and tap A ten times about one second apart. Compare visible reactions with pad readings. For one pad, disable the second pad. Confirm TTP223 momentary active-high operation, common GND, 3V3 and correct GPIO.
+- [ ] Try a half-second stroke followed immediately by one tap. Check single, double, triple and hold separately. If B is fitted and enabled, check B alone for a wink, both together for a hug and swipes in each direction.
+- [ ] With Wi-Fi disabled and no commands saved, press Action. Expect hearts. Connect an INMP441 with L/R grounded and choose Teach under Pet & touch. Verify teaching waits for the physical button.
+- [ ] Press Action, wait for SPEAK NOW and say “Show the clock”. Repeat for three accepted samples. Try the phrase after a restart, then try silence and unrelated speech. Check for false matches. Test the other three commands and confirm a second timer request leaves the countdown running.
+- [ ] Cancel during retraining and confirm the old command still works. Forget all commands, reset and check Action gives hearts. Keep your full backups private.
 
 ## Network and privacy
 

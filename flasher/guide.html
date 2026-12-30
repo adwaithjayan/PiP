@@ -5,6 +5,7 @@
 <tr><td>0.96″ SSD1306<br>128 × 64 I²C</td><td>SDA → 8<br>SCL → 9</td><td>VCC → 3V3<br>GND → GND</td></tr>
 <tr><td>MPU6050</td><td>SDA → 8<br>SCL → 9</td><td>VCC → 3V3 on a 3.3 V compatible module<br>GND and AD0 → GND</td></tr>
 <tr><td>TTP223</td><td>OUT → 12</td><td>VCC → 3V3, GND → GND<br>Momentary, active high</td></tr>
+<tr data-commands><td>Optional INMP441</td><td>WS → 2<br>SCK → 3<br>SD → 4</td><td>3V3 and GND. Connect L/R to GND. Only Alpha 2 supports local commands.</td></tr>
 <tr><td>MAX98357A</td><td>DIN → 5<br>BCLK → 6<br>LRC → 7</td><td>VIN → 5V, GND → GND<br>Use the breakout’s enabled default SD and GAIN settings.</td></tr>
 <tr><td>4 Ω, 3 W speaker</td><td>Amplifier OUT+ and OUT−</td><td>Keep both terminals isolated from GND and GPIO.</td></tr>
 <tr><td>RGB status light</td><td>GPIO21</td><td>The Waveshare S3-Zero has a built-in WS2812. It needs no wiring.</td></tr>
@@ -16,7 +17,7 @@
 <p>Use a stable USB supply with adequate current for the amplifier. Keep the speaker volume low during the first test. Use 3.3 V logic on all GPIO pins.</p>
 </section>
 <section><h2>Start with the face</h2>
-<p>PiP 2.0 Alpha 1 uses the speaker, touch pads and motion sensor. The microphone stays unused. The former Talk switch is now Action.</p>
+<p>PiP uses the speaker, touch pads and motion sensor. The former Talk switch is now Action. Alpha 1 has no microphone input. Alpha 2 can learn four optional commands under Pet &amp; touch. Press Action once per sample and speak after the OLED prompt.</p>
 <p>Tap Touch A to play. Touch for half a second and release to pet PiP. Two quick taps give hearts, three start or cancel a five-minute timer. Hold to sleep or wake. Try two shakes several seconds apart, then stroke to soothe.</p>
 <h3>Use Wi-Fi when you want it</h3>
 <p>Save a 2.4 GHz network under Overview and reset. Alternatively hold Action for two seconds while idle, then release. Join the PiP hotspot with the OLED password and visit http://192.168.4.1. Press RESET after saving. The hotspot closes after five minutes. Hold Action during reset to keep Wi-Fi off across restarts.</p>

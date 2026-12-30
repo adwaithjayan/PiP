@@ -2,28 +2,28 @@
 
 # PiP 2.0 · Wi-Fi desk pet
 
-**2.0.0-alpha.1 · Hardware testing in progress**
-PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. The S3 runs the entire pet. No AI, microphone capture, speech models, pairing or assistant account. The speaker plays music, alarm sounds and local pet chirps.
+**2.0.0-alpha.2 · Hardware testing in progress**
+PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. The S3 runs the entire pet. Optional voice commands use short sound patterns on the device. No cloud AI or assistant account is involved. The speaker plays music, alarm sounds and local pet chirps.
 
-The `main` branch develops PiP 2 for the **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. The [finished v1.5 source](https://github.com/adwaithjayan/PiP/tree/release/v1.5) stays at the original v1.5.0 commit. [PiP 1.5 Stable](https://github.com/adwaithjayan/PiP/releases/tag/v1.5.0) is the final voice-enabled version.
+The `main` branch develops PiP 2 for the **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. The [finished v1.5 source](https://github.com/adwaithjayan/PiP/tree/release/v1.5) stays at the original v1.5.0 commit. [PiP 1.5 Stable](https://github.com/adwaithjayan/PiP/releases/tag/v1.5.0) is the final XiaoZhi version.
 
-[Open PiP 2.0 Alpha in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
+[Open 2.0 Alpha 2 in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.2) · [Alpha 1 without microphone input](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
 
 [Hardware checklist](docs/hardware-check.md) · [Wiring](#default-wiring) · [Build instructions](#build-and-test)
 
 ## Install this alpha
 
-1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.1**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.1/PiP-2.0.0-alpha.1-Kit.zip) and open it in the same browser. The kit includes the firmware.
-2. Use a USB data cable. Select **Connect to flash → Save backup**. Keep the 4 MB backup private. It can contain credentials and old account data.
-3. For an exact v1.5.0 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
-4. After verification, press RESET. The first v2 boot starts with Wi-Fi off. Choose **Connect device** in Studio to edit settings. The website detects a running 1.5 or 2.0 device and opens the matching editor. Disconnect USB in Studio before switching versions.
+1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.2**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.2/PiP-2.0.0-alpha.2-Kit.zip) and open it in the same browser. The kit includes the firmware.
+2. Use a USB data cable. Select **Connect to flash → Save backup**. Keep the 4 MB backup private. It can contain credentials, old account data and trained sound patterns.
+3. For a recognized 1.5.0 or Alpha 1 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
+4. After verification, press RESET. A fresh v2 install starts with Wi-Fi off. An update keeps your existing v2 network preference. Choose **Connect device** in Studio to edit settings. The website detects a running 1.5 or 2.0 device and opens the matching editor. Disconnect USB in Studio before switching versions.
 5. For manual recovery, hold BOOT, tap RESET, then release BOOT. The merged BIN starts at **0x0** and overwrites settings. Keep it separate from your private backup.
 
 To return to v1.5.0, select [v1.5.0 Stable](https://adwaithjayan.github.io/PiP/?version=v1.5.0) for a full install and reapply your settings or restore your own full backup on the same board. A rollback re-enables the older voice features.
 
 ## Play with PiP
 
-The former Talk button is now **Action**. Play history lives in RAM and clears on restart. Shake twice several seconds apart for dizzy and grumpy reactions. Stroke the pad to calm PiP down. Recent affection changes the next taps.
+The former Talk button is now **Action**. Touch is sampled every 5 ms with 10 ms debounce. PiP responds on contact, then waits briefly to distinguish taps, swipes and holds. Play history lives in RAM and clears on restart. Shake twice several seconds apart for dizzy and grumpy reactions. Stroke the pad to calm PiP down. Recent affection changes the next taps.
 
 | Control | What it does |
 | --- | --- |
@@ -31,14 +31,34 @@ The former Talk button is now **Action**. Play history lives in RAM and clears o
 | Double-tap Touch A | Hearts, or previous track during playback |
 | Triple-tap Touch A | Start or cancel a five-minute timer |
 | Stroke Touch A for half a second | Affection |
-| Swipe across two enabled pads | Hearts. Touch both together for a hug |
+| Tap Touch B when enabled | Wink |
+| Swipe across two enabled pads | Hearts with a glance in the swipe direction. Touch both together for a hug |
 | Hold Touch A | Sleep or wake, stop music, or dismiss a ringing alarm |
-| Press Action | Hearts, previous track, or dismiss a ringing alarm |
+| Press Action | Hearts or one trained voice command when idle. Previous track during music. Dismiss a ringing alarm |
 | Double-press Action or hold Volume + | Start the saved Wi-Fi playlist or stop playback |
 | Double-press Volume − | Start microSD music or stop playback |
 | Double-press Volume + | Cycle face, clock and weather, or skip a track |
 | Hold Action for two seconds and release while idle | Restart into temporary phone setup |
 | Hold Action during reset | Disable Wi-Fi persistently |
+
+## Offline voice commands
+
+Voice is optional and inactive on a fresh install. Use a momentary Action button and an INMP441 microphone. Check the power and pins in [Default wiring](#default-wiring). No computer or internet is needed for recognition.
+
+1. With music stopped and phone setup closed, choose **Connect device → Pet & touch → Offline voice commands** in Studio. Select **Teach** for a command.
+2. Press the physical **Action** button once. Wait for **SPEAK NOW** on the OLED. Say a distinct phrase lasting about one second. Repeat with the same phrase until three samples are accepted. Teaching times out after 90 seconds of inactivity. Cancel keeps the previous command.
+3. Disconnect Studio. Press Action once, wait for the same prompt and say the phrase. An active alarm or music player keeps its own controls. You can teach the following four actions in any language.
+
+| Action | Suggested phrase | Result |
+| --- | --- | --- |
+| Clock | “Show the clock” | Opens the clock. Sync time over USB or Wi-Fi after losing power. |
+| Pet | “Pet mode” | Returns to the face with hearts. |
+| Weather | “Weather today” | Opens the weather screen. Current data needs Wi-Fi and enabled weather. |
+| Timer | “Five minute timer” | Starts five minutes if no countdown is running. |
+
+The S3 listens for a single 2.1-second sample after the button press and a short microphone warm-up. It compares the sound pattern with three examples per command using dynamic time warping. Two examples must match and ambiguous results are rejected. Recognition can miss phrases or mistake similar sounds. PiP does not transcribe speech, answer open questions or listen for a wake word. A TinyML motion model is outside this release.
+
+Use **Hardware → Microphone gain** if the signal clips or is very quiet. Save and restart before retraining. Keep the sound inlet clear and use a consistent distance. Use **Forget** on each saved command to restore the default Action gesture. This removes it from active storage. Keep flash backups private because they can contain patterns and older data. Choose Alpha 1 for a build with no microphone driver.
 
 ## Wi-Fi and privacy
 
@@ -51,7 +71,8 @@ The former Talk button is now **Action**. Play history lives in RAM and clears o
 | Time | A Wi-Fi connection starts time synchronization with `pool.ntp.org`. You can also set time from USB. |
 | Weather | Enable weather in **Clock & weather** and set your city coordinates. While viewing weather, PiP requests current conditions from Open-Meteo with coordinates rounded to two decimal places, at most once per 30 minutes. |
 | Personal music | Enable playback in **My music** and start a saved track. Your selected host receives the file request, including any query parameters. |
-| Pet, gestures, RGB, timers, alarms and SD | These work locally. No microphone or speech data is collected. |
+| Pet, gestures, RGB, timers, alarms and SD | These work locally. |
+| Offline voice | Press Action to take a sample after choosing Teach or saving a command. Raw audio is processed in RAM. Only the trained patterns are saved in device flash. Studio receives training status, without recordings or patterns. |
 
 Network services can see the public IP address. Network name lookups also use your configured DNS resolver. Keep backups, locations and private playlist links out of public reports. A firmware update does not delete records previously held by an online service.
 
@@ -68,7 +89,7 @@ Disconnect all power before wiring. Use the printed GPIO numbers, 3.3 V signals 
 | 0.96 inch I²C SSD1306, 128 × 64 | SDA 8, SCL 9 | 3V3, GND, address 0x3C or 0x3D |
 | Optional MPU6050 | SDA 8, SCL 9 | Use a 3.3 V compatible module. AD0 to GND |
 | TTP223 touch | OUT 12 | 3V3, GND, momentary active high |
-| Unused microphone pins | 2, 3, 4 | Leave disconnected or keep existing wiring. GPIO3 remains reserved. |
+| Optional INMP441 | WS 2, SCK 3, SD 4 | 3V3, GND, L/R to GND. GPIO3 stays fixed. Leave disconnected when unused. |
 | MAX98357A | DIN 5, BCLK 6, LRC 7 | 5 V and GND. Wire a 4 Ω, 3 W speaker only between OUT+ and OUT− |
 | Normally open buttons | Action 1, Volume + 10, Volume − 11 | Other side of each to GND |
 | Built-in RGB | 21 | Available from v1.0 |
@@ -132,6 +153,7 @@ Use ESP-IDF 6.1.1 with the ESP32-S3 toolchain, a C++17 host compiler, Python 3 a
 
 ```sh
 sh tools/test.sh
+python3 tools/test_phrases.py  # FFmpeg with flite for synthetic speech
 idf.py -B .build/s3 build merge-bin
 python3 tools/verify_firmware.py
 cd flasher

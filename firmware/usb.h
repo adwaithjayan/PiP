@@ -9,6 +9,7 @@
 #include "alarm_service.h"
 #include "config.h"
 #include "media.h"
+#include "local_voice.h"
 #include "preferences.h"
 
 #include "streaming.h"
@@ -31,8 +32,7 @@ struct Readings {
 inline Readings readings;
 inline std::atomic<uint32_t> externalColor{Strip::Follow};
 inline bool SetExternalColor(uint32_t color) {
-    if (color >= Strip::Invalid || !readings.caseReady)
-        return false;
+    if (color >= Strip::Invalid || !readings.caseReady) return false;
     externalColor = color;
     return true;
 }
@@ -60,8 +60,7 @@ public:
             usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
             cfg.rx_buffer_size = 2048;
             cfg.tx_buffer_size = 4096;
-            if (usb_serial_jtag_driver_install(&cfg) != ESP_OK)
-                return;
+            if (usb_serial_jtag_driver_install(&cfg) != ESP_OK) return;
         }
         usb_serial_jtag_vfs_use_driver();
         xTaskCreate([](void* p) { static_cast<Usb*>(p)->Loop(); }, "pip-usb", 12288, this, 2,
@@ -77,11 +76,10 @@ private:
     Profile saved_{};
     void Reply(const char* result, int id, char* mobile = nullptr, size_t cap = 0) {
         auto root = cJSON_CreateObject();
-        if (!root)
-            return;
+        if (!root) return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "2.0.0-alpha.1");
+        cJSON_AddStringToObject(root, "version", "2.0.0-alpha.2");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
@@ -95,19 +93,24 @@ private:
         Profile cfg = changed_ ? saved_ : Active();
         if (!changed_)
             cfg.pins.values[Options::Extra] = GetSetting("case_led", cfg.pins[Options::Extra]);
-        for (auto v : cfg.pins.values)
-            cJSON_AddItemToArray(pins, cJSON_CreateNumber(v));
+        for (auto v : cfg.pins.values) cJSON_AddItemToArray(pins, cJSON_CreateNumber(v));
         auto profile = cJSON_AddObjectToObject(root, "profile");
         cJSON_AddStringToObject(profile, "name", cfg.name);
 #define PIP_FIELD(key, initial, low, high) cJSON_AddNumberToObject(profile, #key, cfg.key);
 #include "profile_fields.inc"
 #undef PIP_FIELD
         if (mobile) {
-            if (!cJSON_PrintPreallocated(root, mobile, cap, false))
-                mobile[0] = 0;
+            if (!cJSON_PrintPreallocated(root, mobile, cap, false)) mobile[0] = 0;
             cJSON_Delete(root);
             return;
         }
+        auto voice = cJSON_AddObjectToObject(root, "voice");
+        cJSON_AddNumberToObject(voice, "mask", localVoice.mask.load());
+        cJSON_AddNumberToObject(voice, "slot", localVoice.slot.load());
+        cJSON_AddNumberToObject(voice, "takes", localVoice.taken.load());
+        cJSON_AddBoolToObject(voice, "busy", localVoice.Busy());
+        cJSON_AddStringToObject(voice, "status",
+                                localVoice.ActiveMic() ? "SPEAK NOW" : localVoice.status.load());
         auto live = cJSON_AddObjectToObject(root, "live");
         cJSON_AddNumberToObject(live, "oled", readings.oled.load());
         cJSON_AddBoolToObject(live, "imu", readings.imu.load());
@@ -153,8 +156,7 @@ private:
         Profile c;
         for (int i = 0; i < Options::Count; i++) {
             auto v = cJSON_GetArrayItem(values, i);
-            if (!Integer(v))
-                return "integer required";
+            if (!Integer(v)) return "integer required";
             c.pins.values[i] = v->valueint;
         }
         auto profile = cJSON_GetObjectItemCaseSensitive(root, "profile");
@@ -165,22 +167,18 @@ private:
 #define PIP_FIELD(key, initial, low, high)                        \
     {                                                             \
         auto v = cJSON_GetObjectItemCaseSensitive(profile, #key); \
-        if (!Integer(v))                                          \
-            return "missing " #key;                               \
+        if (!Integer(v)) return "missing " #key;                  \
         c.key = v->valueint;                                      \
     }
 #include "profile_fields.inc"
 #undef PIP_FIELD
-        if (!c.Valid())
-            return "unsafe pin map or calibration";
+        if (!c.Valid()) return "unsafe pin map or calibration";
         if (phone) {
             auto old = changed_ ? saved_ : Active();
             for (int i = 0; i < 18; i++)
-                if (c.pins[i] != old.pins[i])
-                    return "pin changes need USB";
+                if (c.pins[i] != old.pins[i]) return "pin changes need USB";
         }
-        if (!SaveRecord("profile2", c))
-            return "storage error";
+        if (!SaveRecord("profile2", c)) return "storage error";
         SetSetting("case_led", c.pins[Options::Extra], true);
         saved_ = c;
         changed_ = true;
@@ -188,21 +186,26 @@ private:
     }
     const char* Handle(cJSON* root) {
         auto field = cJSON_GetObjectItemCaseSensitive(root, "cmd");
-        if (!cJSON_IsString(field))
-            return "bad request";
+        if (!cJSON_IsString(field)) return "bad request";
         std::string_view cmd = field->valuestring;
-        if (cmd == "read")
-            return "ok";
-        if (cmd == "save")
-            return Save(root);
+        if (cmd == "read") return "ok";
+        if (cmd == "save") return Save(root);
         auto number = [&](const char* key) {
             auto field = cJSON_GetObjectItemCaseSensitive(root, key);
             return Integer(field) ? field->valueint : -1;
         };
+        if (cmd == "voiceCancel") return localVoice.Request(8) ? "ok" : "wait for PiP";
+        if (cmd == "voiceTeach" || cmd == "voiceForget") {
+            int index = number("slot");
+            if (index < 0 || index >= CommandKeys::Count) return "invalid command slot";
+            if (cmd == "voiceTeach" && (hotspot_ || changed_ || readings.audioBusy))
+                return "finish setup, restart if required and stop playback first";
+            return localVoice.Request(index + (cmd == "voiceForget" ? 4 : 0)) ? "ok"
+                                                                              : "wait for PiP";
+        }
         if (cmd == "strip") {
             auto color = cJSON_GetObjectItemCaseSensitive(root, "color");
-            if (!cJSON_IsString(color))
-                return "missing colour";
+            if (!cJSON_IsString(color)) return "missing colour";
             return SetExternalColor(Strip::Parse(color->valuestring))
                        ? "ok"
                        : "enable the external LED strip first or check the colour";
@@ -219,12 +222,10 @@ private:
         }
         if (cmd == "switches") {
             Switches prefs{number("onboard"), number("streaming")};
-            if (!prefs.Valid() || !SaveRecord("switches", prefs))
-                return "could not save switches";
+            if (!prefs.Valid() || !SaveRecord("switches", prefs)) return "could not save switches";
             onboard = prefs.onboard;
             streaming = prefs.streaming;
-            if (!streaming)
-                streams.Stop();
+            if (!streaming) streams.Stop();
             return "ok";
         }
         if (cmd == "streamSave") {
@@ -234,30 +235,24 @@ private:
                 return "title and HTTPS link required";
             return streams.Store(number("slot"), title->valuestring, url->valuestring);
         }
-        if (cmd == "streamErase")
-            return streams.Store(number("slot"), nullptr, nullptr);
-        if (cmd == "streamOptions")
-            return streams.Preferences(number("order"));
+        if (cmd == "streamErase") return streams.Store(number("slot"), nullptr, nullptr);
+        if (cmd == "streamOptions") return streams.Preferences(number("order"));
         if (cmd == "streamStop") {
             streams.Stop();
             return "ok";
         }
         if (cmd == "streamPlay") {
-            if (!streaming)
-                return "enable Wi-Fi playback in My music";
+            if (!streaming) return "enable Wi-Fi playback in My music";
             int slot = number("slot");
             if (local || !ready || (readings.audioBusy && !streams.Running()))
                 return "connect to Wi-Fi and wait for idle";
-            if (time(nullptr) < 1700000000)
-                return "sync the clock before playing HTTPS music";
-            if (!streams.Available(slot))
-                return "empty track";
+            if (time(nullptr) < 1700000000) return "sync the clock before playing HTTPS music";
+            if (!streams.Available(slot)) return "empty track";
             streams.requested = slot;
             return "ok";
         }
         if (cmd == "streamPause" || cmd == "streamPrev" || cmd == "streamNext") {
-            if (!streams.Running())
-                return "start a stream first";
+            if (!streams.Running()) return "start a stream first";
             if (cmd == "streamPause")
                 streams.Pause();
             else
@@ -276,55 +271,42 @@ private:
         }
         if (cmd == "alarmTest") {
             int slot = number("slot");
-            if (slot < 0 || slot >= AlarmClock::Count)
-                return "invalid slot";
-            if (readings.audioBusy)
-                return "wait until PiP is idle";
+            if (slot < 0 || slot >= AlarmClock::Count) return "invalid slot";
+            if (readings.audioBusy) return "wait until PiP is idle";
             return alarms.Command(Request(int(Request::Test1) + slot));
         }
-        if (cmd == "snooze")
-            return alarms.Command(Request::Snooze);
-        if (cmd == "dismiss")
-            return alarms.Command(Request::Stop);
-        if (cmd == "cancelSnooze")
-            return alarms.Command(Request::Cancel);
+        if (cmd == "snooze") return alarms.Command(Request::Snooze);
+        if (cmd == "dismiss") return alarms.Command(Request::Stop);
+        if (cmd == "cancelSnooze") return alarms.Command(Request::Cancel);
         if (cmd == "sound") {
             SoundSettings cfg{number("order"), number("style"), number("gain"), number("custom")};
-            if (!cfg.Valid())
-                return "invalid sound settings";
+            if (!cfg.Valid()) return "invalid sound settings";
             return card_->Save(cfg) ? "ok" : "storage error";
         }
         if (cmd == "list") {
             int first = number("start");
-            if (first < 0 || first >= Library::Limit)
-                return "invalid page";
+            if (first < 0 || first >= Library::Limit) return "invalid page";
             start_ = first;
             return "ok";
         }
         if (cmd == "cue") {
             int index = number("index");
-            if (index < 0 || index >= int(Cue::Count))
-                return "invalid sound";
+            if (index < 0 || index >= int(Cue::Count)) return "invalid sound";
             if (!Active().effects || readings.audioBusy || card_->Busy())
                 return "enable sounds and stop playback";
             cue = index;
             return "ok";
         }
         if (cmd == "play") {
-            if (!Config()[Options::Sd])
-                return "enable SD first";
+            if (!Config()[Options::Sd]) return "enable SD first";
             bool playing = card_->Playing();
-            if (!playing && (readings.audioBusy || card_->Busy()))
-                return "audio or card in use";
-            if (!card_->Select(number("index"), number("revision")))
-                return "scan the card again";
-            if (!playing)
-                actions.fetch_or(Music);
+            if (!playing && (readings.audioBusy || card_->Busy())) return "audio or card in use";
+            if (!card_->Select(number("index"), number("revision"))) return "scan the card again";
+            if (!playing) actions.fetch_or(Music);
             return "ok";
         }
         if (cmd == "pause" || cmd == "prev" || cmd == "next" || cmd == "stop") {
-            if (!card_->Playing())
-                return "start a track first";
+            if (!card_->Playing()) return "start a track first";
             if (cmd == "pause")
                 card_->Pause();
             else
@@ -341,8 +323,7 @@ private:
         if (cmd == "online" || cmd == "pet" || cmd == "setup") {
             if (readings.audioBusy || changed_)
                 return "stop playback and apply pending settings first";
-            if (cmd == "online" && !HasNetwork())
-                return "save a network first";
+            if (cmd == "online" && !HasNetwork()) return "save a network first";
             actions.fetch_or(cmd == "online" ? GoOnline : cmd == "setup" ? OpenWifi : Offline);
         } else if (cmd == "clock")
             actions.fetch_or(ClockPage);
@@ -355,12 +336,10 @@ private:
         else if (cmd == "led")
             actions.fetch_or(TestLight);
         else if (cmd == "speaker") {
-            if (readings.audioBusy)
-                return "stop playback first";
+            if (readings.audioBusy) return "stop playback first";
             actions.fetch_or(TestSpeaker);
         } else if (cmd == "check" || cmd == "prepare" || cmd == "music") {
-            if (!Config()[Options::Sd])
-                return "enable SD first";
+            if (!Config()[Options::Sd]) return "enable SD first";
             if (readings.audioBusy && !(cmd == "music" && readings.card == 1))
                 return "audio or card in use";
             actions.fetch_or(cmd == "check" ? CheckCard : cmd == "prepare" ? MakeFolders : Music);
@@ -375,12 +354,9 @@ public:
         std::lock_guard guard(settings_lock_);
         int depth = 0;
         for (auto p = input; *p; p++) {
-            if (*p == '[' || *p == '{')
-                depth++;
-            if (*p == ']' || *p == '}')
-                depth--;
-            if (depth < 0 || depth > 3 || *p == 92)
-                return false;
+            if (*p == '[' || *p == '{') depth++;
+            if (*p == ']' || *p == '}') depth--;
+            if (depth < 0 || depth > 3 || *p == 92) return false;
         }
         auto json = cJSON_ParseWithOpts(input, nullptr, true);
         auto field = cJSON_GetObjectItemCaseSensitive(json, "cmd");
@@ -405,8 +381,7 @@ private:
             int n = usb_serial_jtag_read_bytes(bytes, sizeof(bytes), pdMS_TO_TICKS(200));
             for (int i = 0; i < n; i++) {
                 char c = bytes[i];
-                if (c == '\r')
-                    continue;
+                if (c == '\r') continue;
                 if (c != '\n') {
                     if (used < sizeof(line) - 1)
                         line[used++] = c;
@@ -419,12 +394,9 @@ private:
                     int depth = 0;
                     bool safe = true;
                     for (size_t j = 5; j < used; j++) {
-                        if (line[j] == '[' || line[j] == '{')
-                            ++depth;
-                        if (line[j] == ']' || line[j] == '}')
-                            --depth;
-                        if (depth > 3 || depth < 0 || line[j] == '\\' || line[j] == 0)
-                            safe = false;
+                        if (line[j] == '[' || line[j] == '{') ++depth;
+                        if (line[j] == ']' || line[j] == '}') --depth;
+                        if (depth > 3 || depth < 0 || line[j] == '\\' || line[j] == 0) safe = false;
                     }
                     auto json = safe ? cJSON_ParseWithOpts(line + 5, nullptr, true) : nullptr;
                     auto id = cJSON_GetObjectItemCaseSensitive(json, "id");

@@ -3,7 +3,7 @@
 const catalog=RELEASES;
 const pet=catalog.find(r=>r.tag==='v'+VERSION);
 const classic=catalog.find(r=>r.tag==='v1.5.0');
-const legacyHashes=new Set([...OLD_HASHES,...catalog.filter(r=>r.tag!==pet.tag).map(r=>r.sha256)]);
+const legacyHashes=new Set([...OLD_HASHES,...catalog.filter(r=>!r.tag.startsWith('v2.')).map(r=>r.sha256)]);
 const templates=[document.getElementById('classicPage'),document.getElementById('petPageTemplate')];
 const requested=new URLSearchParams(location.search).get('version');
 const aliases={'v1.1':'v1.0.0','v1.5':classic.tag,'v2':pet.tag,'v2.0':pet.tag};
@@ -18,7 +18,7 @@ function remember(release){
 function mount(selection,file=null,serial=null,initial=false){
   listeners?.abort();
   listeners=new AbortController();
-  const current=selection.tag===pet.tag;
+  const current=selection.tag.startsWith('v2.');
   document.body.classList.remove('open');
   document.body.replaceChildren(templates[Number(current)].content.cloneNode(true));
   if(!initial)remember(selection);

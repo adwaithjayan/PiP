@@ -17,9 +17,8 @@ int main() {
     }
     Stroke pads;
     assert(pads.Step(1000, true, true) == Stroke::Hug);
-    assert(!pads.Step(1100, true, true) && pads.Suppress(1100));
+    assert(!pads.Step(1100, true, true));
     assert(!pads.Step(1300, false, true) && !pads.Step(1370, false, false));
-    assert(pads.Suppress(1580) && !pads.Suppress(2300));
     assert(!pads.Step(3000, true, false) && pads.Step(3050, true, true) == Stroke::Hug);
     assert(!pads.Step(3100, false, false));
     assert(!pads.Step(5000, false, true) && pads.Step(5050, true, true) == Stroke::Hug);

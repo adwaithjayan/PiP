@@ -1,4 +1,4 @@
-// micGain and wake are reserved for storing compatible v1.5 profiles. Neither is used in v2.
+// micGain applies only to physical Action samples. Keep wake for v1.5 profiles.
 // Name, default, minimum, maximum. Append fields only and bump the schema on disk.
 PIP_FIELD(contrast, 127, 12, 255)
 PIP_FIELD(flip, 0, 0, 1)

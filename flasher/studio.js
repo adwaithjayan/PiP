@@ -2,7 +2,7 @@
 const fields=PROFILE_FIELDS;
 const defaults=Array.from({length:18},(_,i)=>i+1).concat([1,100,0,0,0,0,0,0,0,0]);
 const initial={name:'PiP',...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v[0]]))};
-const pinNames=['Action','Unused 2','Reserved 3','Unused 4','Amp DIN','Amp BCLK','Amp LRC','I²C SDA','I²C SCL','Volume +','Volume −','Touch A','Case LED','SD SCK','SD MOSI','SD MISO','SD CS','Touch B'];
+const pinNames=['Action','Mic WS','Mic SCK (fixed)','Mic SD','Amp DIN','Amp BCLK','Amp LRC','I²C SDA','I²C SCL','Volume +','Volume −','Touch A','Case LED','SD SCK','SD MOSI','SD MISO','SD CS','Touch B'];
 const options=['pixels','brightness','extra','sd','second','zone','weather','lat','lon','startpage'];
 const bounds=[[1,8],[5,100],[0,1],[0,1],[0,1],[-720,840],[0,1],[-9000,9000],[-18000,18000],[0,2]];
 const cardStates=['Idle','Playing','Card error','Check audio file','Checking','Card ready','Folders ready','Folder error','No tracks','Pet sound'];
@@ -476,9 +476,43 @@ function stripLights(data){
     live.strip===0x1000000?'Following status':live.strip===0x1000001?'Rainbow':live.strip===0x1000002?'Pulse':
     !live.strip?'Off':'Colour #'+live.strip.toString(16).padStart(6,'0').toUpperCase();
 }
+const commandNames=['Show clock','Pet mode','Show weather','Start five-minute timer'];
+const suggestions=['Show the clock','Pet mode','Weather today','Five minute timer'];
+const commandRows=commandNames.map((name,slot)=>{
+  const row=document.createElement('div');
+  row.className='releaseRow';
+  row.innerHTML='<b></b><div><h3></h3><p></p></div><div class="actions"><button type="button">Teach</button><button type="button">Forget</button></div>';
+  row.querySelector('h3').textContent=name;
+  row.querySelector('p').textContent='Try “'+suggestions[slot]+'”';
+  const [teach,forget]=row.querySelectorAll('button');
+  teach.setAttribute('aria-label','Teach '+name);
+  forget.setAttribute('aria-label','Forget '+name);
+  teach.onclick=()=>control('voiceTeach',{slot});
+  forget.onclick=()=>{
+    if(confirm('Remove the stored pattern for '+name+'?'))control('voiceForget',{slot});
+  };
+  $('commandRows').append(row);
+  return {tag:row.querySelector('b'),teach,forget};
+});
+$('cancelTeach').onclick=()=>control('voiceCancel');
+function commandState(data){
+  const v=data?.voice;
+  $('localCommands').hidden=data?!v:selected.tag!==currentTag;
+  $('micGain').parentElement.hidden=$('localCommands').hidden;
+  for(const [index,{tag,teach,forget}] of commandRows.entries()){
+    const trained=Boolean(v?.mask & (1<<index));
+    tag.textContent=trained?'Saved':'Empty';
+    teach.disabled=!v||data.pending||data.hotspot||data.live?.busy||v.busy||v.slot>=0;
+    forget.disabled=!trained||v.busy||v.slot>=0;
+  }
+  $('cancelTeach').hidden=!v||(!v.busy&&v.slot<0);
+  $('commandState').textContent=!v?'Connect Alpha 2 by USB to teach PiP.':
+    (v.slot>=0?commandNames[v.slot]+' · '+v.takes+'/3 accepted · ':'')+v.status;
+}
 function state(data){
   const first=!device;
   device=data;
+  commandState(data);
   stripLights(data);
   const b2=typeof data?.onboard==='boolean';
   for(const el of document.querySelectorAll('[data-b2]'))el.hidden=!b2;
@@ -570,7 +604,7 @@ function send(cmd,extra={},old=legacy,delay=3500){
   return new Promise((resolve,reject)=>{
     if(exchange||closing||!writer)return reject(Error('Wait for the current request.'));
     const id=++sequence;
-    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v2.0.0-alpha.1.')),delay);
+    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v2.0.0-alpha.2.')),delay);
     exchange={id,old,resolve,reject,timer};
     const line='\n'+(old?'@LUMI ':'@PIP ')+JSON.stringify({cmd,id,...extra})+'\n';
     writer.write(new TextEncoder().encode(line)).catch(e=>{if(exchange?.id===id)finish(e);});

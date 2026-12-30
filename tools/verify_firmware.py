@@ -32,21 +32,21 @@ def verify():
             "dcdfa3a02c774a4691fd605ffeef2041da0e265f11126439b20d9486b881f1fd",
             "Partition layout changed. Review Studio upgrade compatibility.")
     for marker in [version.encode() + b'\0', b'pip-s3-zero', b'pool.ntp.org',
-                   b'https://api.open-meteo.com/v1/', b'PIP V2.0 ALPHA 1']:
+                   b'https://api.open-meteo.com/v1/', b'PIP V2.0 ALPHA 2']:
         require(marker in app, f"Expected application marker {marker!r}")
     settings = (BUILD / 'config/sdkconfig.h').read_text()
     for setting in ['MBEDTLS_HAVE_TIME_DATE', 'MBEDTLS_CERTIFICATE_BUNDLE',
                     'SPIRAM_MODE_QUAD', 'ESPTOOLPY_FLASHSIZE_4MB']:
         require(f'#define CONFIG_{setting} 1' in settings, f"Missing config {setting}")
     symbols = subprocess.check_output(['xtensa-esp32s3-elf-nm', '-C', str(BUILD / 'pip.elf')])
-    for name in [b'i2s_channel_write', b'esp_netif_sntp_init', b'esp_http_client_open']:
+    for name in [b'i2s_channel_write', b'i2s_channel_read', b'esp_netif_sntp_init', b'esp_http_client_open']:
         require(name in symbols, f"Missing {name!r}")
     data = (symbols + app).lower()
-    for name in [b'xiaozhi', b'i2s_channel_read', b'wakeword', b'esp_sr_', b'esp_mqtt',
+    for name in [b'xiaozhi', b'wakeword', b'esp_sr_', b'esp_mqtt',
                  b'mcpserver', b'websocket', b'wss://', b'esp_afe_sr', b'esp_mn_iface']:
         require(name not in data, f"Unexpected service or audio input {name!r}")
     print(f'PASS ESP32-S3 {version}, {len(image)} bytes, verified layout, features and TLS settings')
-    print('PASS no known assistant, speech or microphone input symbols')
+    print('PASS physical mic input linked, no known cloud assistant or wake-word framework symbols')
     print(sha256(image).hexdigest(), BIN.name)
 
 

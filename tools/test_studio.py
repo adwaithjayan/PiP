@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 SITE = Path(__file__).resolve().parents[1] / "flasher" / "out" / "index.html"
 USB = """
 window.sent=[];
+window.commands={mask:0,slot:-1,takes:0,busy:false,status:'IDLE'};
 window.features={onboard:true,streaming:false,};
 
 let settings={name:'Lumi',contrast:127,flip:0,address:0,micGain:100,volumeLimit:100,shake:9000,stroke:350,swipe:370,nap:90,effects:1,wake:65};
@@ -32,7 +33,7 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         settings=d.profile;
       }
 
-      const data={result:d.cmd==='save'?'saved':'ok',schema:2,id:d.id,version:'2.0.0-alpha.1',
+      const data={result:d.cmd==='save'?'saved':'ok',schema:2,id:d.id,version:'2.0.0-alpha.2',
         device:'pip-s3-zero',profile:settings,config,
         live:{sd:true,card:5,free:500,total:900,imu:true,oled:60,delta:117,external:true,strip:0x1000000,psram:90000,heap:100000}};
         if(d.cmd==='sound')for(const k of ['gain','style','order','custom'])audio[k]=d[k];
@@ -56,6 +57,12 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         if(d.cmd==='cancelSnooze')schedule.snoozed=-1;
         if(d.cmd==='dismiss')schedule.ring=-1;
         data.alarms=schedule;
+        if (data.version==='2.0.0-alpha.2') {
+          if (d.cmd==='voiceTeach') Object.assign(commands,{slot:d.slot,takes:0,status:'PRESS ACTION'});
+          if (d.cmd==='voiceCancel') Object.assign(commands,{slot:-1,status:'CANCELLED'});
+          if (d.cmd==='voiceForget') commands.mask&=~(1<<d.slot);
+          data.voice=commands;
+        }
           if(d.cmd==='switches')Object.assign(features,{streaming:!!d.streaming,onboard:!!d.onboard});
           if(d.cmd==='online')onlineMode=true;
 
@@ -86,12 +93,23 @@ def check(page):
 
 
     page.goto('https://pip.test/')
-    assert page.input_value('#version')=='v2.0.0-alpha.1'
+    assert page.input_value('#version')=='v2.0.0-alpha.2'
     assert page.locator('#version option').count()==1
     assert not page.locator('[data-id=assistant],[data-cmd=mic],[data-cmd=train],#streamVoice').count()
     assert page.is_disabled('#save')
     page.click('#configConnect')
     page.wait_for_selector('#dashboard')
+    page.click('nav [data-id="petPage"]')
+    page.click('button[aria-label="Teach Show clock"]')
+    page.wait_for_function("document.querySelector('#commandState').textContent.includes('PRESS ACTION')")
+    page.click('#cancelTeach')
+    page.wait_for_function("commands.slot===-1")
+    page.evaluate("Object.assign(commands,{mask:1,status:'SAVED'})")
+    page.click('button[aria-label="Forget Show clock"]')
+    page.wait_for_function("commands.mask===0")
+    assert page.evaluate("sent.filter(x=>x.cmd.startsWith('voice')).map(x=>x.cmd)")==['voiceTeach','voiceCancel','voiceForget']
+    print('PASS offline command training, cancellation and forgetting without USB recording')
+    page.click('nav [data-id="dashboard"]')
     page.fill('#networkName','Home')
     page.fill("#networkKey","bad")
     page.click("#networkSave")
@@ -232,7 +250,7 @@ def check(page):
     page.wait_for_function("sent.some(d=>d.cmd==='save' && d.profile.name==='Pip' && d.config[11]===18)")
     assert not page.evaluate("sent.some(x=>['mic','micMode','train','record'].includes(x.cmd))")
     assert not page.evaluate("document.querySelector('nav').innerText.includes('Assistant')")
-    print('PASS Wi-Fi, USB profile and pin swap without speech commands')
+    print('PASS Wi-Fi, USB profile and pin swap without remote microphone capture')
 
 def mobile(page):
     import json

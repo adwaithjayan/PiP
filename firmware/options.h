@@ -36,7 +36,7 @@ struct Options {
 
 enum class Page { Pet, Clock, Weather };
 // A single binary pad only tells us contact duration. With two separate pads,
-// detect the order of rising edges and suppress the button library's later tap.
+// detect the order of rising edges. A gesture ends when both pads release.
 class Stroke {
 public:
     static constexpr int Hug = 3;
@@ -60,25 +60,21 @@ public:
                 event = 1;
             right_at_ = now;
         }
-        if (!a && left_ && !bounced_ && now - since_ >= stroke && now - since_ < 950)
+        if (!a && left_ && !bounced_ && now - since_ >= stroke && now - since_ < 1150)
             event = 2;
         if (event) {
             bounced_ = true;
-            mute_to_ = now + 900;
             right_at_ = left_at_ = -1000;
         }
-        if (bounced_)
-            mute_to_ = std::max(mute_to_, now + 450);
         if (!a && !b)
             bounced_ = false;
         left_ = a;
         right_ = b;
         return event;
     }
-    bool Suppress(int64_t now) const { return now < mute_to_; }
 
 private:
+    int64_t left_at_ = -1000, right_at_ = -1000, since_ = 0;
     bool left_ = false, right_ = false, bounced_ = false;
-    int64_t left_at_ = -1000, right_at_ = -1000, since_ = 0, mute_to_ = 0;
 };
 }  // namespace pip

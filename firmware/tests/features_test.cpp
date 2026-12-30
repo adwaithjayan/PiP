@@ -28,7 +28,6 @@ static void Gestures() {
   assert(f.Step(90, false, false) == 0);
   assert(f.Step(500, true, false) == 0);
   assert(f.Step(1000, false, false) == 2);
-  assert(f.Suppress(1700) && !f.Suppress(2000));
   assert(f.Step(2000, true, false) == 0);
   assert(f.Step(2170, false, true) == 1);
   assert(f.Step(2240, false, false) == 0);
@@ -36,7 +35,8 @@ static void Gestures() {
   assert(f.Step(4100, true, true) == -1);
   assert(f.Step(4520, false, false) == 0);
   assert(f.Step(5000, true, false) == 0);
-  assert(f.Step(6100, false, false) == 0);
+  assert(f.Step(6100, false, false) == 2);
+  assert(!f.Step(7000,true,false) && !f.Step(8200,false,false));
 }
 static void Playback() {
   unsigned char data[48] = {

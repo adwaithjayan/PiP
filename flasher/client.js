@@ -15,14 +15,15 @@ const site=typeof studioHost==='undefined'?null:studioHost;
 const releases = site?.catalog||RELEASES;
 let localImage=site?.file||null;
 const descriptions = {
-  [currentTag]:['Alpha 1','Wi-Fi desk pet · No AI','No microphone or AI. Enable Wi-Fi for weather, time sync and personal music. Alpha 1 is for hardware testing.'],
+  [currentTag]:['Alpha 2','Offline commands · Faster touch','Teach four commands locally. Press Action to record one sample during training or to give a saved command. No cloud AI. Hardware testing in progress.'],
+  'v2.0.0-alpha.1':['Alpha 1','Wi-Fi desk pet · No AI','No microphone or AI. Enable Wi-Fi for weather, time sync and personal music. Alpha 1 is for hardware testing.'],
   'v1.5.0':['Stable','Voice assistant · Final 1.x','Finished 1.5 release with XiaoZhi voice chat, wake phrases, music and alarms. Online chat sends audio to XiaoZhi.'],
   'v1.0.0':['RGB','RGB lighting','Original desk pet with onboard and external lighting, fixed pins and online voice chat.'],
   'v0.5.0':['Original','Original OLED pet','Touch and motion reactions, a timer and online voice chat. Fixed pins, no RGB lighting.']
 };
 const pickers = [];
 let selected=site?.selection||releases[0];
-const isPet=r=>r.tag===currentTag;
+const isPet=r=>r.tag.startsWith('v2.');
 function changeVersion(r,file=null) {
   $('version').value=selected.tag;
   if(!r || busy || loader || port || opening || closing)return;
@@ -39,9 +40,13 @@ function changeVersion(r,file=null) {
 // with the matching editor before enabling any device-specific writes.
 async function routeDevice(data,picked){
   const version=String(data.version||'');
-  const target=version.startsWith('2.')?site.pet:version.startsWith('1.')?site.classic:null;
+  const target=version.startsWith('2.')?releases.find(r=>r.tag==='v'+version)||site.pet:
+    version.startsWith('1.')?site.classic:null;
   if(!target)throw Error('Unsupported PiP firmware. Check the version on your device.');
-  if(isPet(target)===isPet(selected))return false;
+  if(isPet(target)===isPet(selected)){
+    if(target.tag!==selected.tag){selectVersion(target);site.remember(target);}
+    return false;
+  }
   if(playlistPanel.unsaved||songDirty()||dirty||alarmDirty()||audioDirty)
     throw Error('Save your edits, then choose '+target.label+' in Firmware before connecting.');
   await shutdown('');
@@ -54,7 +59,7 @@ function lockPicker(locked){
 }
 for(const r of releases){
   const [, title, summary] = descriptions[r.tag];
-  r.notes=site?repo+'/releases/tag/'+r.tag:repo+'/tree/v2-no-ai';
+  r.notes=repo+'/releases/tag/'+r.tag;
   r.download=site?repo+'/releases/download/'+r.tag+'/Pip-S3-Zero.bin':
     'data:application/octet-stream;base64,'+$('firmware').textContent.trim();
   $('version').add(new Option(r.label+'  ·  '+title, r.tag));
@@ -93,6 +98,7 @@ function selectVersion(r,file=null) {
     b.textContent=b.dataset.tag===r.tag?'Selected':'Choose';
   }
   $('summary').textContent=descriptions[r.tag][2];
+  for(const el of document.querySelectorAll('[data-commands]'))el.hidden=r.tag!==currentTag;
   $('notes').href=r.notes;
   $('binLink').href=r.download;
   if(bundled)$('binLink').download='PiP-'+VERSION+'.bin';
@@ -192,7 +198,10 @@ async function matchesPip(backup) {
   const normalized=backup.slice();
   normalized.fill(0xff,0x9000,0x10000);
   if(await hash(normalized.subarray(0,3706829))==='be07662958e539d9d7718f975df3b0065a7c3bf9389c28bcb63abbc0711bf440')return true;
-  if(!image.subarray(0x10000).every((v,i)=>backup[0x10000+i]===v))return false;
+  // Alpha 1 also contains the same v2 layout, without any microphone driver.
+  if(await hash(normalized.subarray(0,1418848))==='4feaeb37fd247e665c9ff45de167818086b91ee706d6a12d8f3b45ead7ba63d0')return true;
+  const alpha1App=await hash(backup.subarray(0x10000,1418848))==='e5b840d72ed7edc2b95cee021cb31c9576a8098f00287715df093cdcaaaeabae';
+  if(!alpha1App && !image.subarray(0x10000).every((v,i)=>backup[0x10000+i]===v))return false;
   const boot=await hash(normalized.subarray(0,0x9000));
   return boot===await hash(image.subarray(0,0x9000)) || boot==='ea4db87de8f573250e0d3abed103a16cfb6dedcb2aea7164c7dc378099864761';
 }

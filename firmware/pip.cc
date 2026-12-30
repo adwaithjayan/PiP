@@ -2,16 +2,45 @@
 #include <iot_button.h>
 #include <nvs_flash.h>
 #include "network.h"
+#include "touch.h"
 #include "peripherals.h"
 #include "pixels.h"
 #include "scenes.h"
 
 namespace pip {
-static int64_t Millis() { return esp_timer_get_time() / 1000; }
+static int64_t Millis() {
+    return esp_timer_get_time() / 1000;
+}
 class Pet {
     Usb usb_;
     Network wifi_;
-    Stroke stroke_;
+    TouchPads pads_;
+    esp_timer_handle_t pad_timer_ = nullptr;
+    int64_t contact_until_ = 0, swipe_until_ = 0;
+    int direction_ = 0;
+    void SamplePads() {
+        const bool two = Config()[Options::TwoPads];
+        auto events = pads_.Step(Millis(), gpio_get_level(Pin(12)), two && gpio_get_level(Pin(18)),
+                                 Active().stroke, Active().swipe, two);
+        if (auto state = pads_.State()) readings.touch.fetch_or(state);
+        if (events) usb_.actions.fetch_or(events);
+    }
+    void StartPads() {
+        for (int index : {12, 18}) {
+            if (index == 18 && !Config()[Options::TwoPads]) continue;
+            gpio_reset_pin(Pin(index));
+            gpio_set_direction(Pin(index), GPIO_MODE_INPUT);
+            gpio_set_pull_mode(Pin(index), GPIO_PULLDOWN_ONLY);
+        }
+        esp_timer_create_args_t options{};
+        options.callback = [](void* arg) { static_cast<Pet*>(arg)->SamplePads(); };
+        options.arg = this;
+        options.name = "pip-touch";
+        options.skip_unhandled_events = true;
+        if (esp_timer_create(&options, &pad_timer_) != ESP_OK ||
+            esp_timer_start_periodic(pad_timer_, 5000) != ESP_OK)
+            pad_timer_ = nullptr;  // Fall back to the display loop on allocation failure.
+    }
     Forecast forecast_;
     Card card_;
     Page page_ = static_cast<Page>(Config()[Options::StartPage]);
@@ -53,13 +82,11 @@ class Pet {
         config.short_press_time = 240;
         button_gpio_config_t gpio{};
         gpio.gpio_num = Pin(pin);
-        gpio.active_level = pin == 12;
+        gpio.active_level = 0;
         button_handle_t button = nullptr;
-        if (iot_button_new_gpio_device(&config, &gpio, &button) != ESP_OK)
-            return;
+        if (iot_button_new_gpio_device(&config, &gpio, &button) != ESP_OK) return;
         auto bind = [&](button_event_t evt, unsigned bits, button_event_args_t* args = nullptr) {
-            if (!bits || used_ >= 16)
-                return;
+            if (!bits || used_ >= 16) return;
             auto& target = bindings_[used_++];
             target = {this, bits};
             iot_button_register_cb(
@@ -116,20 +143,18 @@ class Pet {
         bool snoozed = false;
         ring_ = usb_.alarms.Tick(now, touch, ringing_, before, snoozed);
         if (before >= 0 || ring_ >= 0) {
-            event &= ~(Talk | Hold | Tap | Shake | Cuddle | Timer | DoubleTap | Music | CyclePage |
-                       TestSpeaker | StartStream | MakeFolders | CheckCard);
+            event &= ~(Contact | WinkTap | Hug | SwipeRight | SwipeLeft | Talk | Hold | Tap |
+                       Shake | Cuddle | Timer | DoubleTap | Music | CyclePage | TestSpeaker |
+                       StartStream | MakeFolders | CheckCard);
         }
         if (ring_ != before) {
-            if (before >= 0)
-                card_.Silence();
+            if (before >= 0) card_.Silence();
             snooze_until_ = snoozed ? now + 2600 : 0;
             chime_at_ = now;
         }
-        if (ring_ < 0)
-            return;
+        if (ring_ < 0) return;
         usb_.streams.Stop();
-        if (card_.Playing())
-            card_.Jump(-2);
+        if (card_.Playing()) card_.Jump(-2);
 
         if (now >= chime_at_ && !card_.Busy() && !usb_.streams.Running()) {
             card_.Ring(ring_, ringing_);
@@ -158,8 +183,7 @@ class Pet {
             event &= ~(Tap | DoubleTap | Talk | Hold | CyclePage | StartStream | Music);
         }
         int target = stream.requested.exchange(-1);
-        if (event & StartStream)
-            target = Streams::First;
+        if (event & StartStream) target = Streams::First;
         if (target >= 0 && ring_ < 0) {
             if (!usb_.streaming)
                 Note("ENABLE MUSIC");
@@ -195,23 +219,15 @@ class Pet {
                                                    : Card::Action::Play);
         }
         auto status = card_.state.load();
-        if (status == Card::State::Playing && card_last_ != status)
-            page_ = Page::Pet;
+        if (status == Card::State::Playing && card_last_ != status) page_ = Page::Pet;
         if (status != card_last_ && card_last_ != Card::State::Effect) {
-            if (status == Card::State::Error)
-                Note("CHECK SD CARD");
-            if (status == Card::State::BadFile)
-                Note("CHECK AUDIO FILE");
-            if (status == Card::State::Ready)
-                Note("SD READY");
-            if (status == Card::State::Prepared)
-                Note("FOLDERS READY");
-            if (status == Card::State::FolderError)
-                Note("CHECK SD FOLDERS");
-            if (status == Card::State::Stopped)
-                Note("MUSIC STOPPED");
-            if (status == Card::State::Empty)
-                Note("NO MUSIC");
+            if (status == Card::State::Error) Note("CHECK SD CARD");
+            if (status == Card::State::BadFile) Note("CHECK AUDIO FILE");
+            if (status == Card::State::Ready) Note("SD READY");
+            if (status == Card::State::Prepared) Note("FOLDERS READY");
+            if (status == Card::State::FolderError) Note("CHECK SD FOLDERS");
+            if (status == Card::State::Stopped) Note("MUSIC STOPPED");
+            if (status == Card::State::Empty) Note("NO MUSIC");
         }
         card_last_ = status;
         readings.card = int(status);
@@ -219,27 +235,18 @@ class Pet {
         readings.space = card_.freeSpace.load();
     }
     void Input(unsigned& event, int64_t now) {
-        if (event & Up)
-            Volume(5);
-        if (event & Down)
-            Volume(-5);
-        if (event & TestDisplay)
-            display_test_ = now + 3000;
-        if (event & TestLight)
-            light_test_ = now + 3000;
+        if (event & Up) Volume(5);
+        if (event & Down) Volume(-5);
+        if (event & TestDisplay) display_test_ = now + 3000;
+        if (event & TestLight) light_test_ = now + 3000;
         LightInput(event);
-        bool left = gpio_get_level(Pin(12)),
-             right = Config()[Options::TwoPads] && gpio_get_level(Pin(18));
-        readings.touch.fetch_or(int(left) + 2 * int(right));
-        int direction = stroke_.Step(now, left, right, Active().stroke, Active().swipe);
-        if (stroke_.Suppress(now))
-            event &= ~(Hold | Tap | DoubleTap | Timer);
-
         Alarms(event, now);
-        if (ring_ >= 0)
+        if (ring_ >= 0) {
+            localVoice.Poll(now, true, false);
             return;
+        }
         if (event & (Setup | Offline | OpenWifi | GoOnline)) {
-            if (card_.Busy() || usb_.streams.Running())
+            if (card_.Busy() || usb_.streams.Running() || localVoice.Busy())
                 Note("STOP AUDIO FIRST");
             else {
                 bool ap = (event & (OpenWifi | Setup)) && !wifi_.setup;
@@ -258,28 +265,48 @@ class Pet {
             }
         }
         MusicInput(event, now);
-        if (event & CyclePage)
-            page_ = Page((int(page_) + 1) % 3);
-        if (event & (Home | Hold))
-            page_ = Page::Pet;
-        if (event & ClockPage)
-            page_ = Page::Clock;
-        if (event & WeatherPage)
-            page_ = Page::Weather;
-        if (event & (CyclePage | Home | ClockPage | WeatherPage))
-            face_until_ = 0;
+        const bool speak = (event & Talk) && localVoice.Enabled() && !wifi_.setup;
+        if (speak) event &= ~Talk;
+        bool capturing = localVoice.Busy();
+        auto previous = localVoice.status.load();
+        int command =
+            localVoice.Poll(now,
+                            wifi_.setup || card_.Busy() || usb_.streams.Running() ||
+                                now < lights_.alarm_until || now < snooze_until_ || !bus_.Oled(),
+                            speak);
+        if (command >= 0) {
+            hint_until_ = 0;
+            if (command == 0) event |= ClockPage;
+            if (command == 1) event |= Home | Cuddle;
+            if (command == 2) event |= WeatherPage;
+            if (command == 3) {
+                event &= ~Timer;
+                if (usb_.alarms.Seconds(now))
+                    Note("TIMER ALREADY ON");
+                else
+                    event |= Timer;
+            }
+        } else if (!localVoice.Busy() &&
+                   (capturing || previous != localVoice.status.load() || speak))
+            Note(localVoice.status.load(), 1800);
+        if (event & CyclePage) page_ = Page((int(page_) + 1) % 3);
+        if (event & (Home | Hold)) page_ = Page::Pet;
+        if (event & ClockPage) page_ = Page::Clock;
+        if (event & WeatherPage) page_ = Page::Weather;
+        if (event & (CyclePage | Home | ClockPage | WeatherPage)) face_until_ = 0;
         if (page_ == Page::Weather && online_ && now >= face_until_ && !usb_.streams.Running() &&
             !card_.Playing())
             forecast_.Refresh(now);
-        if (direction || (event & (Talk | DoubleTap))) {
-            event |= Cuddle;
-            if (direction == Stroke::Hug)
-                hug_until_ = now + 2600;
+        if (event & (Talk | DoubleTap)) event |= Cuddle;
+        if (event & (Contact | Tap | WinkTap | Cuddle | Hold | Shake)) {
+            hug_until_ = (event & Hug) ? now + 2600 : 0;
+            contact_until_ =
+                (event & Contact) && !(event & (Tap | WinkTap | Cuddle)) ? now + 235 : 0;
+            direction_ = event & SwipeLeft ? -1 : event & SwipeRight ? 1 : 0;
+            swipe_until_ = now + 750;
         }
-        if (event & (Cuddle | Tap | Shake))
-            face_until_ = now + 3100;
-        if (event & TestSpeaker)
-            usb_.cue = int(Cue::Smile);
+        if (event & (Cuddle | Tap | Shake | WinkTap | Contact)) face_until_ = now + 3100;
+        if (event & TestSpeaker) usb_.cue = int(Cue::Smile);
         switch (usb_.alarms.UpdateTimer(now, event & Timer)) {
             case Countdown::Change::Started:
                 Note("5 MIN TIMER");
@@ -292,8 +319,7 @@ class Pet {
                 lights_.alarm_until = now + 5000;
                 timer_chime_ = true;
                 usb_.streams.Stop();
-                if (card_.Playing())
-                    card_.Jump(-2);
+                if (card_.Playing()) card_.Jump(-2);
                 event |= Cuddle;
                 break;
             default:
@@ -324,8 +350,7 @@ class Pet {
                        : !online_                  ? int(Scenes::Offline)
                                                    : forecast_.Code();
             Scenes::Weather(frame_, now, code, forecast_.Temperature(), forecast_.Day());
-            if (code == Scenes::Offline || code == Scenes::Missing)
-                return;
+            if (code == Scenes::Offline || code == Scenes::Missing) return;
         }
         if (usb_.alarms.Seconds(now)) {
             int seconds = usb_.alarms.Seconds(now);
@@ -343,7 +368,11 @@ class Pet {
             Scenes::Bell(frame_, now, 0, 0, true);
         else if (now < lights_.alarm_until)
             Scenes::Bell(frame_, now, -1, 0);
-        else if (wifi_.setup) {
+        else if (localVoice.Busy()) {
+            frame_.Face(pose, now);
+            frame_.Rect(0, 54, 128, 10, false);
+            frame_.Text(localVoice.ActiveMic() ? "SPEAK NOW" : "GET READY", 56);
+        } else if (wifi_.setup) {
             frame_.Text(wifi_.name, 1, 2);
             frame_.Text("WI-FI PASSWORD", 20);
             frame_.Text(wifi_.password, 31);
@@ -387,7 +416,7 @@ class Pet {
             } else if (now < hint_until_)
                 label = hint_;
             else if (now - boot_ < 1800)
-                label = "PIP V2.0 ALPHA 1";
+                label = "PIP V2.0 ALPHA 2";
             else if (seconds) {
                 snprintf(remaining, sizeof(remaining), "%d:%02d", seconds / 60, seconds % 60);
                 label = remaining;
@@ -411,19 +440,13 @@ public:
         bool held = !gpio_get_level(Pin(1));
         bool released = !held;
         speaker.Init();
-        if (!wifi_.Begin(usb_, held))
-            Note("WI-FI ERROR", 3000);
+        if (!wifi_.Begin(usb_, held)) Note("WI-FI ERROR", 3000);
+        localVoice.Init();
         usb_.Start(!wifi_.Station(), wifi_.setup, card_);
-        if (released)
-            Button(1, 2000, Talk, Setup, StartStream);
+        if (released) Button(1, 2000, Talk, Setup, StartStream);
         Button(10, 1500, Up, StartStream, CyclePage);
         Button(11, 1500, Down, LightCycle, Music, MirrorToggle);
-        Button(12, 1150, Tap, Hold, DoubleTap, Timer);
-        if (Config()[Options::TwoPads]) {
-            gpio_reset_pin(Pin(18));
-            gpio_set_direction(Pin(18), GPIO_MODE_INPUT);
-            gpio_set_pull_mode(Pin(18), GPIO_PULLDOWN_ONLY);
-        }
+        StartPads();
         lights_.local = !wifi_.Station();
         lights_.pairing = wifi_.setup;
         lights_.mode = ReadMode(GetSetting("lights", 0));
@@ -437,8 +460,7 @@ public:
         while (true) {
             auto start = xTaskGetTickCount();
             auto now = Millis();
-            if (wifi_.setup && now - boot_ >= 300000 && ring_ < 0)
-                esp_restart();
+            if (wifi_.setup && now - boot_ >= 300000 && ring_ < 0) esp_restart();
             if (!released && gpio_get_level(Pin(1))) {
                 released = true;
                 Button(1, 2000, Talk, Setup, StartStream);
@@ -455,11 +477,11 @@ public:
             online_ = up;
             readings.online = online_;
             usb_.ready = online_;
+            if (!pad_timer_) SamplePads();
             auto event = usb_.actions.exchange(0);
-            if (bus_.Shaken(now))
-                event |= Shake;
+            if (bus_.Shaken(now)) event |= Shake;
             Input(event, now);
-            Phase phase = Phase::Pet;
+            Phase phase = localVoice.Busy() ? Phase::Listening : Phase::Pet;
             if ((card_.Playing() && !card_.paused) ||
                 (usb_.streams.Running() && !usb_.streams.paused))
                 phase = usb_.streams.state == Streams::State::Opening ? Phase::Connecting
@@ -468,12 +490,20 @@ public:
                                     Active().nap);
             if (phase == Phase::Pet && !pose.dim && pose.mood != Mood::Dizzy)
                 pose.glance = std::clamp(pose.glance + bus_.Tilt(), -11, 11);
-            if (now >= lights_.alarm_until)
-                timer_chime_ = false;
+            if (phase == Phase::Pet && !pose.dim) {
+                if (now < contact_until_) {
+                    pose.mood = Mood::Curious;
+                    pose.blink = false;
+                    pose.glance = 0;
+                } else if (direction_ && now < swipe_until_)
+                    pose.glance = direction_ * int(750 - (swipe_until_ - now)) / 70;
+            }
+            if (now >= lights_.alarm_until) timer_chime_ = false;
             int sound = usb_.cue.exchange(-1);
             if (ring_ < 0 && !usb_.streams.Running() && !card_.Busy() && phase == Phase::Pet &&
                 (Active().effects || (event & TestSpeaker) || timer_chime_)) {
-                if (timer_chime_ || (sound < 0 && (event & (Tap | Cuddle | Shake | Hold)))) {
+                if (timer_chime_ ||
+                    (sound < 0 && (event & (Tap | Cuddle | Shake | Hold | WinkTap)))) {
                     Cue cue = Cue::Smile;
                     if (timer_chime_) {
                         cue = Cue::Timer;
@@ -490,11 +520,11 @@ public:
                         cue = Cue::Surprise;
                     sound = int(cue);
                 }
-                if (sound >= 0)
-                    card_.Toggle(Card::Action::Effect, Cue(sound));
+                if (sound >= 0) card_.Toggle(Card::Action::Effect, Cue(sound));
             }
 
-            readings.audioBusy = ring_ >= 0 || usb_.streams.Running() || card_.Busy();
+            readings.audioBusy =
+                ring_ >= 0 || localVoice.Busy() || usb_.streams.Running() || card_.Busy();
             readings.volume = speaker.volume.load();
             readings.oled = bus_.Oled();
             readings.imu = bus_.Imu();
