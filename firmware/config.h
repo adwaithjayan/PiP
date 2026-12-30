@@ -1,8 +1,9 @@
 #pragma once
 #include <driver/gpio.h>
 #include <nvs.h>
+#include "preferences.h"
 #include "profile.h"
-#include "mic_filter.h"
+
 namespace pip {
 template <class T>
 inline bool LoadRecord(const char* key, T& record) {
@@ -23,12 +24,35 @@ inline bool SaveRecord(const char* key, const T& record) {
     nvs_close(h);
     return ok;
 }
-inline const Listening& MicMode(){
-    static const Listening active=[](){
-        Listening p{};
-        return LoadRecord("micMode",p)&&p.Valid()?p:Listening{};
-    }();
-    return active;
+inline int GetSetting(const char* key, int fallback) {
+    nvs_handle_t h;
+    if (nvs_open("pip", NVS_READONLY, &h) != ESP_OK)
+        return fallback;
+    int32_t v;
+    uint8_t b;
+    if (nvs_get_i32(h, key, &v) == ESP_OK)
+        fallback = v;
+    else if (nvs_get_u8(h, key, &b) == ESP_OK)
+        fallback = b;
+    nvs_close(h);
+    return fallback;
+}
+inline bool SetSetting(const char* key, int value, bool flag = false) {
+    nvs_handle_t h;
+    if (nvs_open("pip", NVS_READWRITE, &h) != ESP_OK)
+        return false;
+    auto rc = flag ? nvs_set_u8(h, key, value) : nvs_set_i32(h, key, value);
+    bool ok = rc == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+inline bool HasNetwork(NetworkChoice* out = nullptr) {
+    NetworkChoice wifi{};
+    if (!LoadRecord("wifi2", wifi) || !wifi.name[0] || wifi.name[32] || wifi.key[63])
+        return false;
+    if (out)
+        *out = wifi;
+    return true;
 }
 inline const Profile& Active() {
     static const Profile active = [] {

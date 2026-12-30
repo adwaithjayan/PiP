@@ -29,7 +29,7 @@ struct Profile {
 #undef PIP_FIELD
         return true;
     }
-    // Schema 1 stored just the layout. Its wake templates live in a separate NVS key.
+    // Schema 1 stored just the layout. The remaining fields use safe defaults.
     static Profile Upgrade(const Options& old) {
         Profile p;
         if (old.Valid()) {
@@ -37,9 +37,6 @@ struct Profile {
             std::strcpy(p.name, "Lumi");
         }
         return p;
-    }
-    int16_t Amplify(int16_t sample) const {
-        return static_cast<int16_t>(std::clamp(int(sample) * int(micGain) / 100, -32768, 32767));
     }
 };
 }  // namespace pip

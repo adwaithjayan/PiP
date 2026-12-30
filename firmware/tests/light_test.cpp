@@ -16,7 +16,6 @@ int main() {
     assert(ready.g > ready.r && ready.g > ready.b);
     p.offline = true;
     assert(color().r > 0 && color().b == 0 && color().g == 0);
-    l.state = kDeviceStateStarting;
     l.local = true;
     auto pet = color();
     assert(pet.r > pet.g && pet.b > 0);
@@ -42,19 +41,17 @@ int main() {
     p.phase = Phase::Pet;
     p.dim = true;
     assert(color() == Rgb{});
-    l.state = kDeviceStateWifiConfiguring;
     l.pairing = true;
     assert(color().r > color().g && color().g > 0 && color().b == 0);
     l.pairing = false;
     assert(color() == Rgb{});
     l.local = false;
-    l.state = kDeviceStateIdle;
     l.alarm_until = 0;
     l.error = true;
     p.dim = false;
     assert(color().r > 0 && color().g == 0 && color().b == 0);
-    for (int s = kDeviceStateUnknown; s <= kDeviceStateFatalError; ++s) {
-        l.state = static_cast<DeviceState>(s);
+    for (bool local : {true, false}) {
+        l.local = local;
         for (int i = 0; i < 10000; ++i) {
             p.phase = static_cast<Phase>(i % 4);
             p.mood = static_cast<Mood>(i % 10);

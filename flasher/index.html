@@ -19,7 +19,7 @@
 <button data-id="diagnostics" data-icon="pulse">Diagnostics</button>
 <small>CUSTOMIZE</small>
 <button data-id="petPage" data-icon="heart">Pet &amp; touch</button>
-<button data-id="assistant" data-icon="mic">Assistant</button>
+
 <button data-id="lighting" data-icon="bulb">Lighting</button>
 <button data-id="clockPage" data-icon="clock">Clock &amp; weather</button>
 <button data-id="alarmPage" data-icon="bell">Alarms</button>
@@ -47,7 +47,7 @@
 <div class="split">
 <section id="firmwareChoice">
 <div class="row"><h2>Install firmware</h2><span class="tag" id="channel"></span></div>
-<div class="row"><label for="version">Firmware version</label><a target="_blank" rel="noopener" id="notes">Release notes</a></div>
+<div class="row"><label for="version">Firmware version</label><a target="_blank" rel="noopener" id="notes">Branch notes</a></div>
 <select id="version"></select>
 <p id="summary"></p>
 <p id="releaseNotice" hidden role="status"></p>
@@ -71,72 +71,72 @@
 <div class="chips"><span>4 MB flash</span><span>2 MB PSRAM</span><span>128 × 64 OLED</span></div></div>
 </section>
 </div>
-<section class="history"><div class="row"><h2>Firmware releases</h2><a href="https://github.com/adwaithjayan/PiP/releases" target="_blank" rel="noopener">All releases</a></div>
+<section class="history"><div class="row"><h2>Test firmware</h2><a href="https://github.com/adwaithjayan/PiP/releases" target="_blank" rel="noopener">All releases</a></div>
 <div id="releaseList"></div></section>
-<details><summary>Verify the selected image</summary><p>PiP Studio checks every image against its release checksum before flashing. The website uses copies downloaded from GitHub Releases. The merged firmware starts at 0x0.</p><a id="binLink">Download .bin</a><p>SHA-256</p><code id="checksum"></code></details>
+<details><summary>Verify the selected image</summary><p>PiP Studio checks every image against its release checksum before flashing. The firmware is bundled in this file. The merged firmware starts at 0x0.</p><a id="binLink">Download .bin</a><p>SHA-256</p><code id="checksum"></code></details>
 </article>
-<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use v1.5 or later to stream your own music.</span> <button class="text" data-go="installPage">View firmware</button></div>
+<div id="deviceNote" hidden><span id="requirement">Connect a running PiP via USB to read settings. Use PiP 2.0 to stream your own music.</span> <button class="text" data-go="installPage">View firmware</button></div>
 <article id="dashboard" hidden>
 <section><h2>Device status</h2><p id="deviceInfo">Awaiting a USB connection</p><div id="metrics" class="metrics"></div>
-<p id="wakeHint" hidden></p><button class="text" data-go="assistant">Manage wake phrase</button></section>
+</section>
 <section><h2>Quick controls</h2>
-<div class="actions"><button data-cmd="face">Show face</button><button data-cmd="clock">Show clock</button><button data-cmd="weather">Show weather</button><button data-cmd="pet">Restart offline</button></div>
-<p>Pet mode skips Wi-Fi and voice chat. On v1.5.0, hold Talk for just over two seconds while idle to go online.</p>
-<div class="actions" data-b2 hidden><button data-cmd="online">Go online</button><button data-cmd="setup">Open phone setup</button></div></section>
+<div class="actions"><button data-cmd="face">Show face</button><button data-cmd="clock">Show clock</button><button data-cmd="weather">Show weather</button><button data-cmd="pet">Disable Wi-Fi and restart</button></div>
+<p>Wi-Fi is optional. PiP stays offline after a reset until you enable Wi-Fi or save a network. The microphone stays unused in both modes.</p>
+<div class="actions" data-b2 hidden><button data-cmd="online">Enable Wi-Fi and restart</button><button data-cmd="setup">Open phone setup</button></div></section>
 <section data-b2 hidden><h2>Change Wi-Fi</h2>
 <p>Save a preferred 2.4 GHz network over USB. PiP tries it on the next normal restart. A wrong password can replace the saved one. No connection test runs here.</p>
 <div class="fields"><label>Network name<input id="networkName" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
 <label>Wi-Fi password<input id="networkKey" type="password" maxlength="63" autocomplete="new-password"></label></div>
 <div class="actions"><button id="networkSave" type="button">Save Wi-Fi to PiP</button></div><p id="networkResult" role="status"></p>
-<h3>Connect your phone</h3><p>While online and idle, hold Talk for over two seconds or choose Open phone setup. Join the PiP hotspot with the password on the OLED. Open <b>http://192.168.4.1</b> on the phone. Select Device settings or test a new network. Setup pauses chat.</p></section>
-<section><h2>Settings file</h2><p>Back up pins and preferences for this firmware version. The file includes any saved location. It excludes credentials and wake features.</p><div class="actions"><button id="export">Export settings</button><button id="import">Import settings</button><input id="load" type="file" accept=".json" hidden></div></section>
+<h3>Connect your phone</h3><p>Hold Action for two seconds while idle and release or choose Open phone setup. PiP restarts with a private hotspot for five minutes. Join it with the password on the OLED and visit <b>http://192.168.4.1</b>. Press RESET after saving.</p></section>
+<section><h2>Settings file</h2><p>Back up pins and preferences for this firmware version. The file includes any saved location. It excludes credentials and music links.</p><div class="actions"><button id="export">Export settings</button><button id="import">Import settings</button><input id="load" type="file" accept=".json" hidden></div></section>
 </article>
 <article id="diagnostics" hidden>
-<section><h2>Live inputs</h2><p>Move the board or touch a pad. The meters show peaks since the previous reading. The microphone needs active audio capture.</p>
-<div class="meters"><label>Microphone <output id="micValue">—</output><meter id="micLevel" min="0" max="32768" low="1000" high="30000" optimum="16000" value="0"></meter></label>
+<section><h2>Live inputs</h2><p>Move the board or touch a pad. The meters show peaks since the previous reading.</p>
+<div class="meters">
 <label>Motion change <output id="motionValue">—</output><meter id="motionLevel" min="0" max="24000" value="0"></meter></label></div>
-<div class="metrics" id="inputs"></div><p data-b3 hidden id="clipNote" role="status"></p></section>
-<section><h2>Component checks</h2><p>Check for a striped OLED border and a red, green, blue light sequence. Audio tests require offline pet mode. Keep the speaker volume low.</p>
-<div class="actions"><button data-cmd="display">Test OLED</button><button data-cmd="led">Test RGB</button><button data-cmd="speaker">Test speaker</button><button data-cmd="mic">Record &amp; play 3 s</button></div></section>
-<section><h2>Calibration</h2><p>Adjust microphone gain until normal speech stays below clipping. Reduce the shake threshold for gentler movements. Use the peak meter as a guide.</p><div class="actions"><button data-go="hardware">Display &amp; audio</button><button data-go="petPage">Motion &amp; touch</button></div></section>
+<div class="metrics" id="inputs"></div></section>
+<section><h2>Component checks</h2><p>Check for a striped OLED border and a red, green, blue light sequence. Keep the speaker volume low.</p>
+<div class="actions"><button data-cmd="display">Test OLED</button><button data-cmd="led">Test RGB</button><button data-cmd="speaker">Test speaker</button></div></section>
+<section><h2>Calibration</h2><p>Reduce the shake threshold for gentler movements. Use the peak meter as a guide.</p><div class="actions"><button data-go="hardware">Display &amp; audio</button><button data-go="petPage">Motion &amp; touch</button></div></section>
 </article>
 <form id="form" hidden novalidate>
 <fieldset id="controls" disabled>
 <article id="hardware" hidden>
 <section><div class="row"><h2>GPIO assignments</h2><button type="button" id="pinReset">Reset pins</button></div>
-<p>Changing a pin swaps two assignments. GPIO3 stays on the mic clock, 19 and 20 serve USB, and 21 drives the built-in light. Power down before moving wires.</p>
+<p>Changing a pin swaps two assignments. GPIO3 stays reserved, 19 and 20 serve USB, and 21 drives the built-in light. Power down before moving wires.</p>
 <p data-b2 hidden>Touch B also accepts RX (GPIO44). Disconnect any external UART adapter. TX is reserved for boot output. Enable two pads under Pet &amp; touch.</p><div id="pinlist"></div>
 <details open><summary>Wiring map</summary><div id="wiring"></div><p>OLED and MPU6050 share SDA and SCL. Use 3.3 V logic and a common ground. Check the setup guide for module power.</p></details></section>
 <section data-v2><h2>OLED display</h2><div class="fields"><label>Address<select id="address"><option value="0">Auto detect</option><option value="1">0x3C</option><option value="2">0x3D</option></select></label><label>Contrast<input id="contrast" type="number"></label></div>
 <label class="check"><input id="flip" type="checkbox">Rotate display 180°</label></section>
-<section data-b3 hidden><h2>Listening</h2>
-<div class="fields"><label>Voice input<select id="listenMode"><option value="0">Wake phrases and Talk</option><option value="1">Talk only</option></select></label>
-<label>Audio processing<select id="noiseFilter"><option value="1">Rumble and noise reduction</option><option value="0">Unfiltered</option></select></label></div>
-<p>Talk only pauses both wake phrases. Press Talk to start, speak after the listening animation appears, then press Talk to send. Each turn lasts up to 15 seconds. This is a conversation setting, not a hardware mute.</p>
-<div class="actions"><button type="button" id="saveListening">Save listening mode</button></div><p id="micSaved" role="status"></p></section>
-<section data-v2><h2>Audio calibration</h2><div class="fields"><label>Mic gain (%)<input id="micGain" type="number"></label><label>Maximum volume (%)<input id="volumeLimit" type="number"></label></div><p>Check levels after restarting. Lower the gain if speech sounds distorted.</p></section>
+
+
+
+
+
+<section data-v2><h2>Audio calibration</h2><div class="fields"><input type="hidden" id="micGain"><input type="hidden" id="wake"><label>Maximum volume (%)<input id="volumeLimit" type="number"></label></div><p>Check levels after restarting. Lower the gain if speech sounds distorted.</p></section>
 </article>
 <article id="petPage" hidden>
 <section><h2>Affection gestures</h2><label class="check"><input id="second" type="checkbox">Use two TTP223 pads for swipes</label>
-<p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. On v1.5.0, touch both pads together while PiP is idle for a hug with floating hearts. A swipe still gives the usual heart reaction.</p>
+<section><h2>Pet name</h2><label>Nickname on the clock<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label></section><p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. On v2.0.0-alpha.1, touch both pads together while PiP is idle for a hug with floating hearts. A swipe still gives the usual heart reaction.</p>
 <div class="fields" data-v2><label>Minimum stroke (ms)<input type="number" id="stroke"></label><label>Swipe window (ms)<input type="number" id="swipe"></label></div></section>
 <section data-v2><h2>Pet behavior</h2><div class="fields"><label>Shake threshold (counts)<input type="number" id="shake"></label><label>Nap after (seconds)<input type="number" id="nap"></label></div>
 <label class="check"><input id="effects" type="checkbox">Play sounds for taps, shakes and affection</label>
 <p>The nap timer applies to the face screen. Save and restart to change the main sound switch.</p></section>
 <section data-player hidden id="petSounds"><h2>Expression sounds</h2>
-<p>PiP uses these sounds in pet-only mode. Try each one through the speaker while the player is stopped.</p>
+<p>PiP uses these sounds. Try each one through the speaker while the player is stopped.</p>
 <div id="cues" class="actions"></div>
 <p id="cueHint"></p>
 <details><summary>Use your own sounds</summary><p>Copy 16-bit PCM WAV files into <b>/PIP/SOUNDS/</b>. Use HAPPY.WAV, LOVE.WAV, WINK.WAV, WOW.WAV, DIZZY.WAV, SLEEP.WAV, WAKE.WAV or TIMER.WAV. PiP plays up to one second of each clip. Missing files use the built-in sound.</p></details>
 <button type="button" data-go="storage">Adjust sound settings</button></section>
 </article>
-<article id="assistant" hidden>
-<section data-v2><h2>Assistant nickname</h2><div class="fields"><label>Nickname<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label><label>Wake matching threshold<input type="number" id="wake"></label></div>
-<p>Use 1–16 English letters and single spaces. The clock and wake label use the nickname. Higher thresholds allow looser matches. Save and restart before retraining.</p></section>
-<section><h2>Custom wake phrase</h2><p id="wakeInfo" aria-live="polite">Read your PiP to check training status.</p>
-<p>Pair PiP, wait for idle and press Teach. Say <strong id="wakeLabel">Hey PiP</strong> three times with pauses. On v1.5.0, tap Touch A or Record sample before each take and speak when REC appears. Voice features stay on the device. This experimental detector can miss speech or wake by mistake. “Hi ESP” remains available.</p>
-<div class="actions"><button data-cmd="train">Teach</button><button data-b2 hidden data-cmd="record">Record sample</button><button data-b2 hidden data-cmd="cancelTeach">Cancel training</button><button data-cmd="forget">Forget phrase</button></div></section>
-</article>
+
+
+
+
+
+
+
 <article id="lighting" hidden>
 <section data-b2 hidden><h2>Onboard light</h2><label class="check"><input type="checkbox" id="onboardLight">Enable onboard RGB</label><p>Applies immediately. Control the external strip separately below. Try “Red lights”, “Pulse lights” or “Automatic lights” while online.</p></section>
 <section data-b3 hidden><h2>External colour</h2><p id="stripStatus"></p>
@@ -152,14 +152,14 @@
 <label>UTC offset in minutes<input required id="zone" type="number" min="-720" max="840"></label></div>
 <div class="actions"><button type="button" id="localzone">Use computer offset</button><button data-cmd="sync">Sync time now</button></div><p>Sync sets the device clock over USB. Save the offset separately. Check it again after daylight saving changes.</p></section>
 <section><h2>Local weather</h2><label class="check"><input type="checkbox" id="weather">Allow weather requests to Open-Meteo</label>
-<p>v1.4 animates current conditions on the OLED. When online and showing weather, PiP sends these approximate city coordinates to <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
+<p>PiP animates current conditions on the OLED. When online and showing weather, PiP sends these approximate city coordinates to <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
 <div class="fields"><label>Latitude<input id="lat" type="number" step="0.01" min="-90" max="90" required></label><label>Longitude<input id="lon" type="number" step="0.01" min="-180" max="180" required></label></div></section>
 </article>
 <article id="storage" hidden>
-<section><h2>Card setup</h2><label class="check"><input id="sd" type="checkbox">Enable SPI microSD in pet-only mode</label>
-<p>Save and boot into offline pet mode before using a FAT32 card. Stop playback and disconnect power before removing the card.</p>
+<section><h2>Card setup</h2><label class="check"><input id="sd" type="checkbox">Enable SPI microSD</label>
+<p>Save and restart before using a FAT32 card. Stop playback and disconnect power before removing the card.</p>
 <div data-v2><div class="metrics" id="cardInfo"></div><div class="actions"><button data-cmd="check">Check card</button><button data-cmd="prepare">Create PiP folders</button></div>
-<p>Setup creates missing folders under /PIP for MUSIC, SOUNDS, ALARMS, THEMES, ANIM and CONFIG. Existing files stay intact. v1.3 reads MUSIC and SOUNDS. v1.4 adds ALARMS.</p></div></section>
+<p>Setup creates missing folders under /PIP for MUSIC, SOUNDS, ALARMS, THEMES, ANIM and CONFIG. Existing files stay intact. </p></div></section>
 <section id="singleSong"><h2>Play from the card</h2><p id="songInfo">Copy a 24 kHz, 16-bit mono or stereo PCM WAV to /PIP/MUSIC/START.WAV. PiP also accepts the original /LUMI.WAV.</p>
 <button data-cmd="music">Play / stop</button></section>
 <section data-player hidden id="player">
@@ -173,7 +173,7 @@
 <section data-player hidden id="audioSettings"><h2>Sound settings</h2>
 <div class="fields">
 <label>Playback order<select id="order"><option value="0">Play through once</option><option value="1">Repeat all</option><option value="2">Repeat track</option><option value="3">Shuffle</option></select></label>
-<label>Built-in pet voice<select id="style"><option value="0">Gentle</option><option value="1">Bright</option><option value="2">Robotic</option></select></label>
+<label>Pet sound style<select id="style"><option value="0">Gentle</option><option value="1">Bright</option><option value="2">Robotic</option></select></label>
 <label>Expression volume (%)<input id="gain" type="range" min="0" max="100" step="1"><output id="gainValue" for="gain"></output></label></div>
 <label class="check"><input type="checkbox" id="custom">Use matching WAV files from /PIP/SOUNDS/</label>
 <p>These four settings apply immediately when saved. Hardware and gesture changes use Save to PiP below.</p>
@@ -186,20 +186,20 @@
 <button class="primary" id="save" type="submit" disabled>Save to PiP</button></div>
 </form>
 <article id="alarmPage" hidden>
-<section id="alarmNeeded"><h2>Scheduled alarms</h2><p>Connect PiP running v1.5.0 to set up to three weekly alarms. Each has its own sound and repeat days.</p><button data-go="installPage">Choose firmware</button></section>
+<section id="alarmNeeded"><h2>Scheduled alarms</h2><p>Connect PiP running v2.0.0-alpha.1 to set up to three weekly alarms. Each has its own sound and repeat days.</p><button data-go="installPage">Choose firmware</button></section>
 <div id="alarms" hidden>
 <section>
 <div class="row"><div><small>LOCAL TIME ON PIP</small><strong id="deviceTime"></strong></div>
 <div class="actions"><button data-cmd="sync">Sync time now</button><button data-go="clockPage">Change UTC offset</button></div></div>
 <p id="timeNote"></p><p id="alarmMode"></p>
-<div id="voiceSchedule" hidden><h3>One-time voice alarm &amp; timer</h3>
-<p id="voiceDue"></p>
-<p>When online, try “Set an alarm for 7:30 AM” or “Set a timer for ten minutes”. Check the confirmation on PiP. Use “Cancel voice alarm” or “Cancel timer” before replacing one. Your three weekly alarms stay separate.</p></div>
+<p id="timerDue"></p>
+
+
 </section>
 <div id="slots"></div>
 <section><h2>Alarm sounds and controls</h2>
 <p>To use a song, play or pause it under MicroSD, return here and choose Use current track. You can also put ALARM1.MP3, ALARM2.MP3 or ALARM3.MP3 in <b>/PIP/ALARMS/</b> and select the matching alarm file. A 16-bit PCM WAV with the same name also works.</p>
-<p>PiP rings for up to one minute at the speaker’s current volume. Tap Touch A to snooze for five minutes or press Talk to stop. Stop keeps the weekly schedule. Saving a snoozed slot cancels that snooze.</p>
+<p>PiP rings for up to one minute at the speaker’s current volume. Tap Touch A to snooze for five minutes or press Action to stop. Stop keeps the weekly schedule. Saving a snoozed slot cancels that snooze.</p>
 <button data-go="storage">Open MicroSD</button></section>
 </div>
 </article>
@@ -216,7 +216,7 @@
 </section>
 </template>
 <article id="musicPage" hidden>
-<section data-b2 hidden><h2>Wi-Fi playback</h2><label class="check"><input type="checkbox" id="streamAllowed">Allow personal Wi-Fi playback</label><p>Off by default. This applies immediately and keeps your playlist. XiaoZhi controls its own music service. Double-tap Touch A during streaming to stop and talk.</p></section>
+<section data-b2 hidden><h2>Wi-Fi playback</h2><label class="check"><input type="checkbox" id="streamAllowed">Allow personal Wi-Fi playback</label><p>Off by default. Double-press Action to start or stop your saved playlist. The audio host sees your IP address and which file you request.</p></section>
 <details id="playlistEditor" open>
 <summary>Build a playlist</summary>
 <p>Enter direct HTTPS links for MP3 or 16-bit PCM WAV audio you can stream. Spotify and YouTube links open a player, so PiP cannot use them.</p>
@@ -238,7 +238,7 @@
 </fieldset>
 <p id="playlistResult" role="status"></p>
 </details>
-<section id="streamNeeded"><h2>Play on PiP</h2><p>Connect a board running v1.5 or later by USB in desktop Chrome or Edge. Your draft stays open when you connect. Enable Wi-Fi playback and try “Play track two”.</p><button data-go="installPage">Choose firmware</button></section>
+<section id="streamNeeded"><h2>Play on PiP</h2><p>Connect a board running PiP 2.0 by USB in desktop Chrome or Edge. Your draft stays open when you connect. Enable Wi-Fi playback and try “Play track two”.</p><button data-go="installPage">Choose firmware</button></section>
 <div id="streamControls" hidden>
 <section>
 <div class="row"><h2>My playlist</h2><span id="songCount"></span></div>
@@ -266,14 +266,14 @@
 </section>
 <section><h2>Online playback</h2>
 <div class="fields"><label>Track order<select id="streamOrder"><option value="0">Play through once</option><option value="1">Repeat all</option><option value="2">Repeat track</option><option value="3">Shuffle</option></select></label></div>
-<label class="check"><input type="checkbox" id="streamVoice">Prefer my playlist when I say “play music”</label>
-<p>After waking PiP, try “play my music” or “play track two”. Voice requests go through XiaoZhi. PiP switches to your list when it recognizes one of these English transcripts. Other requests can still use the cloud music provider.</p>
+
+
 <div class="actions"><button id="applyStream">Save playback settings</button><span id="streamResult" role="status"></span></div>
-<p>Double-press Volume − to play or stop. During playback, tap Touch A to pause, double-press Volume + to skip or press Talk to go back. Stop playback before starting a conversation.</p></section>
+<p>Double-press Action to start or stop streaming. Tap Touch A to pause, double-press Volume + to skip or press Action to go back.</p></section>
 </div>
 </article>
 __GUIDE__
-<footer><span>PiP Studio · v1.5.0</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v2.0.0-alpha.1</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

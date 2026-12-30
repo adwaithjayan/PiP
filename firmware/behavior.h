@@ -18,30 +18,24 @@ enum Event : unsigned {
     Down = 64,
     Cuddle = 128,
     Timer = 256,
-    MicTest = 512,
+    StartStream = 512,
     LightCycle = 1024,
-    MirrorToggle = 2048
+    MirrorToggle = 2048,
+    CyclePage = 1 << 12,
+    Home = 1 << 13,
+    ClockPage = 1 << 14,
+    WeatherPage = 1 << 15,
+    Offline = 1 << 16,
+    Music = 1 << 19,
+    DoubleTap = 1 << 20,
+    TestDisplay = 1 << 21,
+    TestLight = 1 << 22,
+    TestSpeaker = 1 << 23,
+    CheckCard = 1 << 24,
+    MakeFolders = 1 << 25,
+    GoOnline = 1 << 28,
+    OpenWifi = 1 << 29
 };
-
-inline Mood Emotion(std::string_view name) {
-    if (name == "happy" || name == "laughing" || name == "funny" || name == "confident")
-        return Mood::Happy;
-    if (name == "loving" || name == "kiss" || name == "blush")
-        return Mood::Love;
-    if (name == "sad" || name == "crying" || name == "embarrassed")
-        return Mood::Sad;
-    if (name == "angry" || name == "annoyed")
-        return Mood::Grumpy;
-    if (name == "surprised" || name == "shocked" || name == "scared")
-        return Mood::Surprise;
-    if (name == "thinking" || name == "confused")
-        return Mood::Curious;
-    if (name == "winking" || name == "cool")
-        return Mood::Wink;
-    if (name == "sleepy" || name == "relaxed")
-        return Mood::Sleep;
-    return Mood::Calm;
-}
 
 // At +/-4 g there are 8192 counts/g. Require two sudden changes, then ignore
 // aftershocks. A held tilt and the initial gravity sample are not shakes.
@@ -118,35 +112,6 @@ private:
     int64_t end_ = 0;
 };
 
-// Only available when the user deliberately boots with networking disabled.
-// Play back three seconds of speech using XiaoZhi's bounded test queue.
-class MicCheck {
-public:
-    enum class Change { None, Record, Play };
-    Change Update(int64_t now, bool local_only, bool start) {
-        if (!local_only)
-            return Change::None;
-        if (record_end_ && now >= record_end_) {
-            record_end_ = 0;
-            play_end_ = now + 3200;
-            return Change::Play;
-        }
-        if (start && !record_end_ && now >= play_end_) {
-            record_end_ = now + 3000;
-            return Change::Record;
-        }
-        return Change::None;
-    }
-    Phase Current(int64_t now) const {
-        if (record_end_)
-            return Phase::Listening;
-        return now < play_end_ ? Phase::Speaking : Phase::Pet;
-    }
-
-private:
-    int64_t record_end_ = 0, play_end_ = 0;
-};
-
 struct Pose {
     Mood mood = Mood::Calm;
     Phase phase = Phase::Pet;
@@ -163,6 +128,7 @@ public:
         pose.phase = phase;
         pose.offline = offline;
         bool active = phase != Phase::Pet;
+        const bool returning = sleeping_ || now - last_ > 60000;
         if (events || active || active_last_) {
             last_ = now;
             if (active || active_last_ || !(events & Hold))
@@ -184,12 +150,25 @@ public:
                 sleeping_ = !sleeping_;
                 until_ = 0;
             } else if (events & Shake) {
-                React(now, Mood::Dizzy, 2100);
+                const bool repeated = now < calm_at_;
+                calm_at_ = now + 10000;
+                fond_until_ = 0;
+                React(now, repeated ? Mood::Grumpy : Mood::Dizzy, repeated ? 2700 : 2100);
             } else if (events & Cuddle) {
+                calm_at_ = 0;
+                fond_until_ = now + 45000;
                 React(now, Mood::Love, 2800);
             } else if (events & Tap) {
                 constexpr Mood greetings[] = {Mood::Happy, Mood::Love, Mood::Wink, Mood::Surprise};
-                React(now, greetings[pets_++ % 4], 1800);
+                if (returning) {
+                    calm_at_ = 0;
+                    React(now, Mood::Happy, 2500);
+                } else if (now < calm_at_)
+                    React(now, Mood::Grumpy, 1500);
+                else if (now < fond_until_)
+                    React(now, Random() % 3 ? Mood::Love : Mood::Wink, 2300);
+                else
+                    React(now, greetings[pets_++ % 4], 1800);
             } else if (events & Talk)
                 React(now, Mood::Curious, 1200);
             if (now - last_ >= int64_t(napSeconds) * 1000 && !sleeping_) {
@@ -205,7 +184,11 @@ public:
             if (now >= next_mood_ && now >= until_) {
                 constexpr Mood idle[] = {Mood::Wink, Mood::Curious, Mood::Happy, Mood::Surprise,
                                          Mood::Love};
-                React(now, idle[Random() % 5], 1300);
+                const auto mood = now < calm_at_ ? Mood::Grumpy
+                                  : now < fond_until_
+                                      ? Mood::Love
+                                      : (now - last_ > 35000 ? Mood::Curious : idle[Random() % 5]);
+                React(now, mood, 1300);
                 next_mood_ = now + 8000 + Random() % 12000;
             }
             if (now < until_)
@@ -236,6 +219,8 @@ private:
         until_ = now + duration;
     }
     uint32_t seed_;
+    // The pet remembers recent play for a few seconds, entirely in RAM.
+    int64_t calm_at_ = 0, fond_until_ = 0;
     unsigned pets_ = 0;
     bool sleeping_ = false, active_last_ = false;
     int64_t last_ = 0, until_ = 0, next_mood_ = 7500, next_glance_ = 1600, next_blink_ = 2600,

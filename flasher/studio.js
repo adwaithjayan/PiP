@@ -2,7 +2,7 @@
 const fields=PROFILE_FIELDS;
 const defaults=Array.from({length:18},(_,i)=>i+1).concat([1,100,0,0,0,0,0,0,0,0]);
 const initial={name:'PiP',...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v[0]]))};
-const pinNames=['Talk','Mic WS','Mic SCK','Mic SD','Amp DIN','Amp BCLK','Amp LRC','I²C SDA','I²C SCL','Volume +','Volume −','Touch A','Case LED','SD SCK','SD MOSI','SD MISO','SD CS','Touch B'];
+const pinNames=['Action','Unused 2','Reserved 3','Unused 4','Amp DIN','Amp BCLK','Amp LRC','I²C SDA','I²C SCL','Volume +','Volume −','Touch A','Case LED','SD SCK','SD MOSI','SD MISO','SD CS','Touch B'];
 const options=['pixels','brightness','extra','sd','second','zone','weather','lat','lon','startpage'];
 const bounds=[[1,8],[5,100],[0,1],[0,1],[0,1],[-720,840],[0,1],[-9000,9000],[-18000,18000],[0,2]];
 const cardStates=['Idle','Playing','Card error','Check audio file','Checking','Card ready','Folders ready','Folder error','No tracks','Pet sound'];
@@ -74,7 +74,7 @@ function validate(config,profile){
   if(pins[2]!==3||new Set(pins).size!==18||pins.some((v,i)=>!(rxAllowed&&i===17&&v===44)&&(v<1||v>18)))throw Error('Duplicate or reserved pin.');
   bounds.forEach(([low,high],i)=>{if(config[i+18]<low||config[i+18]>high)throw Error('Invalid '+options[i]);});
   if(legacy)return;
-  if(!profile||typeof profile.name!=='string'||profile.name.length>16||!/^[a-z]+( [a-z]+)*$/i.test(profile.name))throw Error('Use 1–16 letters and single spaces for the assistant name.');
+  if(!profile||typeof profile.name!=='string'||profile.name.length>16||!/^[a-z]+( [a-z]+)*$/i.test(profile.name))throw Error('Use 1–16 letters and single spaces for the pet name.');
   for(const [key,[,low,high]] of Object.entries(fields)){
     if(!Number.isInteger(profile[key])||profile[key]<low||profile[key]>high)throw Error('Invalid '+key);
   }
@@ -200,8 +200,8 @@ function playerState(data,first){
   }
   if(Array.isArray(p.tracks))renderTracks(p);
   const live=data.live, playing=live.card===1;
-  const allowed=data.local&&live.sd&&!data.pending&&(!live.busy||playing);
-  const hint=!data.local?'Restart in pet-only mode.':!live.sd?'Enable microSD, save and restart.':
+  const allowed=live.sd&&!data.pending&&(!live.busy||playing);
+  const hint=!live.sd?'Enable microSD, save and restart.':
     live.card===4?'Scanning card…':live.card===2?'Check the card and wiring.':live.card===3?'Check the audio format.':
     live.card===8||(!p.count&&[5,6].includes(live.card))?'No tracks found.':p.count?'Choose a track':'Check the card to load tracks.';
   $('playState').textContent=playing?(p.paused?'PAUSED':'NOW PLAYING'):'STOPPED';
@@ -217,7 +217,7 @@ function playerState(data,first){
     btn.lastChild.textContent=active?(p.paused?'Paused':'Playing'):'Play';
     btn.disabled=!allowed;
   }
-  const hintText=!p.effects?'Enable pet sounds, save and restart.':!data.local?'Restart in pet-only mode.':
+  const hintText=!p.effects?'Enable pet sounds, save and restart.':
     live.busy?'Wait for audio or card activity to finish.':p.gain===0?'Raise expression volume under MicroSD.':'';
   $('cueHint').textContent=hintText;
   for(const btn of $('cues').children)btn.disabled=!!hintText;
@@ -257,7 +257,7 @@ for(let slot=0;slot<3;slot++){
     get('.trackSelection').hidden=pick.hidden;
     const ready=time.validity.valid&&values().days>0&&(!song||!!title);
     save.disabled=entry.saving||!entry.dirty||!ready||a.ring>=0;
-    test.disabled=entry.saving||entry.dirty||a.ring>=0||device.live.busy||(!device.local&&!device.ready);
+    test.disabled=entry.saving||entry.dirty||a.ring>=0||device.live.busy;
     if(entry.dirty&&!entry.saving)result.textContent=ready?'Unsaved changes':!time.validity.valid?'Choose a time':!values().days?'Choose at least one day':'Select a track';
   }
   entry.refresh=first=>{
@@ -301,12 +301,7 @@ for(let slot=0;slot<3;slot++){
 for(const cmd of ['dismiss','snooze','cancelSnooze'])$(cmd).onclick=()=>control(cmd);
 function alarmState(data,first){
   const a=data?.alarms;
-  $('voiceSchedule').hidden=!Number.isInteger(a?.once);
-  if(Number.isInteger(a?.once)){
-    const alarm=a.once<0?'No upcoming voice alarm':'Next voice alarm at '+hhmm(a.once);
-    const countdown=a.timer>0?'Timer '+Math.floor(a.timer/60)+':'+String(a.timer%60).padStart(2,'0'):'No timer running';
-    $('voiceDue').textContent=alarm+' · '+countdown;
-  }
+  $('timerDue').textContent=a?.timer>0?'Timer '+Math.floor(a.timer/60)+':'+String(a.timer%60).padStart(2,'0'):'Triple-tap Touch A to start a five-minute timer.';
   $('alarmNeeded').hidden=!!a;$('alarms').hidden=!a;
   $('alarmAlert').hidden=!a||(a.ring<0&&a.snoozed<0);
   if(!a){edits.forEach(e=>e.dirty=false);return;}
@@ -315,13 +310,13 @@ function alarmState(data,first){
   $('timeNote').textContent=a.minute<0?'Clock unset. Sync now before relying on alarms.':
     data.pending?'Restart for pending settings to apply. Check the time again after restart.':
     'Check this time before enabling alarms. After a power loss, sync again if the clock is unset.';
-  $('alarmMode').textContent=data.local?(data.live.sd?'SD songs are available. PiP uses the chime if the file cannot play.':'SD is disabled. All alarms use the built-in chime.'):'Online mode uses a short alert when idle. Use pet-only mode for SD alarm songs.';
+  $('alarmMode').textContent=data.live.sd?'PiP uses the chime if the selected song cannot play.':'SD is disabled. All alarms use the built-in chime.';
   const ringing=a.ring>=0;
   $('alarmAlert').classList.toggle('ringing',ringing);
   $('dismiss').hidden=$('snooze').hidden=!ringing;
   $('cancelSnooze').hidden=ringing;
-  $('alarmStatus').textContent=ringing?(a.ring===3?'Voice alarm':'Alarm '+(a.ring+1))+' is ringing':
-    a.snoozed>=0?(a.snoozed===3?'Voice alarm':'Alarm '+(a.snoozed+1))+' snoozed · '+Math.floor(a.remaining/60)+':'+String(a.remaining%60).padStart(2,'0'):'';
+  $('alarmStatus').textContent=ringing?(a.ring===3?'One-time alarm':'Alarm '+(a.ring+1))+' is ringing':
+    a.snoozed>=0?(a.snoozed===3?'One-time alarm':'Alarm '+(a.snoozed+1))+' snoozed · '+Math.floor(a.remaining/60)+':'+String(a.remaining%60).padStart(2,'0'):'';
   edits.forEach(e=>e.refresh(first));
 }
 // The browser sends direct links only in the explicit USB save command.
@@ -336,15 +331,15 @@ const streamMessages=[
   'Stop playback and restart PiP.','Save a track to that slot first.'
 ];
 function streamPrefs(){
-  return {voice:Number($('streamVoice').checked),order:Number($('streamOrder').value)};
+  return {order:Number($('streamOrder').value)};
 }
 function streamChange(){
   const s=device?.stream,cfg=streamPrefs();
-  streamDirty=!!s&&(cfg.voice!==Number(s.voice)||cfg.order!==s.order);
+  streamDirty=!!s&&(cfg.order!==s.order);
   $('applyStream').disabled=!streamDirty;
   $('streamResult').textContent=streamDirty?'Unsaved changes':'';
 }
-$('streamVoice').onchange=$('streamOrder').onchange=streamChange;
+$('streamOrder').onchange=streamChange;
 $('applyStream').onclick=async()=>{
   const cfg=streamPrefs();
   const reply=await control('streamOptions',cfg);
@@ -395,17 +390,17 @@ function streamState(data,first){
   const key=JSON.stringify(s.titles);
   if(libraryKey!==key){libraryKey=key;streamList(s);}
   if(first){
-    $('streamVoice').checked=s.voice;$('streamOrder').value=String(s.order);
+    $('streamOrder').value=String(s.order);
     streamChange();
   }
   const active=s.state===1||s.state===2, count=s.titles.filter(Boolean).length;
-  const available=data.streaming!==false&&!data.local&&data.ready&&!data.step&&!data.pending&&(!data.live.busy||active);
+  const available=data.streaming!==false&&!data.local&&data.ready&&data.clockValid!==false&&!data.pending&&(!data.live.busy||active);
   $('songCount').textContent=count+' of '+s.titles.length+' slots';
   $('streamState').textContent=s.paused?'PAUSED':streamLabels[s.state]||'STOPPED';
   $('streamTitle').textContent=active?s.titles[s.index]||'Opening track…':count?'Your music':'Add your first track';
   $('elapsed').textContent=active?Math.floor(s.seconds/60)+':'+String(s.seconds%60).padStart(2,'0'):'';
-  $('streamHelp').textContent=data.streaming===false?'Enable Wi-Fi playback above to start a track.':data.local?'Restart normally with Wi-Fi to stream. You can save tracks while offline.':
-    !available?'Wait for PiP to be online and idle.':streamMessages[s.state]||'';
+  $('streamHelp').textContent=data.streaming===false?'Enable Wi-Fi playback above to start a track.':data.local?'Enable Wi-Fi in Overview to stream. You can save tracks while offline.':
+    data.clockValid===false?'Sync time in Alarms or wait for the network clock.':!available?'Wait for PiP to be online and idle.':streamMessages[s.state]||'';
   $('streamPlayPause').textContent=active?(s.paused?'Resume':'Pause'):'Play';
   $('streamPlayPause').disabled=!active&&(!available||!count);
   for(const id of ['streamStop','streamPrev','streamNext'])$(id).disabled=!active;
@@ -453,7 +448,7 @@ $('networkSave').onclick=async()=>{
  $('networkSave').disabled=true;
  try{
    const r=await control('wifi',{ssidHex,passHex});
-   result.textContent=r?'Saved. Press RESET with Talk released to try this network.':'Could not save. Check the USB connection.';
+   result.textContent=r?'Saved. Press RESET with Action released to try this network.':'Could not save. Check the USB connection.';
  }finally{$('networkKey').value='';$('networkSave').disabled=false;}
 };
 for(const id of ['onboardLight','streamAllowed']){
@@ -468,32 +463,14 @@ for(const id of ['onboardLight','streamAllowed']){
   if(device)state(reply||device);
  };
 }
-let micEditing=false;
-for(const id of ['stripPicker','noiseFilter','listenMode']){
- $(id).oninput=e=>{e.stopPropagation();if(id!=='stripPicker')micEditing=true;};
-}
-$('saveListening').onclick=async()=>{
-  $('saveListening').disabled=true;
-  const r=await control('micMode',{manual:Number($('listenMode').value),filter:Number($('noiseFilter').value)});
-  $('saveListening').disabled=false;
-  if(r){micEditing=false;state(r);note('Listening settings saved. Restart PiP to apply any changes.');}
-};
+$('stripPicker').oninput=e=>e.stopPropagation();
 for(const b of document.querySelectorAll('[data-tint]')){
  b.onclick=()=>control('strip',{color:b.dataset.tint==='custom'?$('stripPicker').value:b.dataset.tint});
 }
-function voiceLights(data){
-  const b3=typeof data?.manual==='boolean';
-  for(const el of document.querySelectorAll('[data-b3]'))el.hidden=!b3;
-  if(!b3){micEditing=false;return;}
+function stripLights(data){
+  for(const el of document.querySelectorAll('[data-b3]'))el.hidden=!data;
+  if(!data)return;
   const live=data.live||{};
-  if(!micEditing){
-    $('listenMode').value=String(+data.manual);
-    $('noiseFilter').value=String(+data.filter);
-  }
-  $('micSaved').textContent=data.micPending?'Restart required.':data.manualActive?'Talk only is active.':'Wake phrases are enabled.';
-  $('clipNote').textContent=!live.samples?'Waiting for microphone samples. Run the offline mic test or speak while listening.':
-    live.clipping?live.clipping+' clipped samples since the last reading. Lower mic gain, save and restart.':
-    live.mic<450?'Quiet input. Check the mic opening and test normal speech.':'No clipping in this reading. Check the mic recording for noise.';
   for(const b of document.querySelectorAll('[data-tint]'))b.disabled=!live.external;
   $('stripStatus').textContent=!live.external?'Enable the external strip below, save and restart first.':
     live.strip===0x1000000?'Following status':live.strip===0x1000001?'Rainbow':live.strip===0x1000002?'Pulse':
@@ -502,7 +479,7 @@ function voiceLights(data){
 function state(data){
   const first=!device;
   device=data;
-  voiceLights(data);
+  stripLights(data);
   const b2=typeof data?.onboard==='boolean';
   for(const el of document.querySelectorAll('[data-b2]'))el.hidden=!b2;
   if(!data){$('networkKey').value=$('networkName').value=$('networkResult').textContent='';allowRX(false);}
@@ -514,41 +491,25 @@ function state(data){
   const live=data?.live||{};
   const memory=v=>Number.isInteger(v)?Math.round(v/1024)+' KiB':null;
   const space=v=>v>=0?v+' MiB':null;
-  const mode=data?.local?'Pet only':data?.ready?'Online and idle':'Connecting or busy';
+  const mode=data?.hotspot?'Phone setup':data?.local?'Wi-Fi off':data?.ready?'Wi-Fi connected':'Connecting to Wi-Fi';
   $('deviceInfo').textContent=data?'PiP '+data.version+' · '+mode:'Awaiting a USB connection';
-  $('wakeInfo').textContent=data?(data.step?'Say your phrase · '+data.step+' of 3':data.trained?'Custom wake phrase trained':'Hi ESP only'):'Connect PiP to check training status.';
-  if(b2&&data.step){
-    $('wakeInfo').textContent='Sample '+data.step+' of 3 · '+(data.frames>=0?'Recording '+Math.round(data.frames/210*100)+'%':data.takeNote||'Tap to record');
-  }else if(b2&&data.takeNote==='TRAINING STOPPED')$('wakeInfo').textContent='Training stopped. Wait for idle and choose Teach again.';
-  if(data?.manualActive)$('wakeInfo').textContent='Talk only is active. Enable wake phrases in Hardware and restart before teaching.';
-  $('wakeLabel').textContent='Hey '+(data?.profile?.name||(legacy?'Lumi':'PiP'));
-  $('wakeHint').hidden=!data;
-  $('wakeHint').textContent=data?.manualActive?'Talk only is active. Both wake phrases are paused until you change Listening in Hardware and restart.':
-    data?.step?'Training in progress. Use Assistant to finish recording.':
-    data?.trained?'PiP has a trained wake phrase. If you change the nickname, teach the new phrase again.':
-    'To wake PiP with “'+$('wakeLabel').textContent+'”, teach it three samples in Assistant. The nickname alone does not train it.';
-  metrics('metrics',{'Wi-Fi':live.rssi!=null?live.rssi+' dBm':data?.local?'Offline':null,'Internal RAM free':memory(live.heap),'PSRAM free':memory(live.psram),'Volume':live.volume!=null?live.volume+'%':null,'RGB mode':['Mood','Status','Off'][live.light],'Custom wake phrase':data?(data.step?'Training':data.manualActive?'Paused':data.trained?'Trained':'Not trained'):null});
+  metrics('metrics',{'Wi-Fi':live.rssi!=null?live.rssi+' dBm':data?.hotspot?'Setup hotspot':data?.local?'Offline':null,'Internal RAM free':memory(live.heap),'PSRAM free':memory(live.psram),'Volume':live.volume!=null?live.volume+'%':null,'RGB mode':['Mood','Status','Off'][live.light]});
   metrics('inputs',{'OLED':live.oled?'0x'+live.oled.toString(16).toUpperCase():data?.live?'No response':null,'MPU6050':data?.live?(live.imu?'Detected':'No response'):null,'Touch since last poll':['Idle','Pad A','Pad B','Both pads'][live.touch]});
   metrics('cardInfo',{'Card':data?.live?(live.sd?cardStates[live.card]:'Disabled'):null,'Capacity':space(live.total),'Free space':space(live.free)});
-  $('micLevel').value=live.mic>=0?live.mic:0;
-  $('micValue').textContent=live.mic>=0?Math.round(live.mic/327.68)+'%':data?.live?'Inactive':'—';
   $('motionLevel').value=live.delta||0;
   $('motionValue').textContent=live.imu?String(live.delta):'—';
   for(const b of document.querySelectorAll('[data-cmd]')){
     const cmd=b.dataset.cmd;
     b.type='button';
     const card=['music','check','prepare'].includes(cmd);
-    const test=['display','led','speaker','mic','check','prepare'].includes(cmd);
+    const test=['display','led','speaker','check','prepare'].includes(cmd);
     const stop=cmd==='music'&&live.card===1;
     b.disabled=!data||saving||(legacy&&test)||
-      (cmd==='online'&&(!data.local||data.pending||live.busy||dirty))||
-      (cmd==='setup'&&(data.local||!data.ready||data.step||live.busy||dirty||data.pending))||
-      (cmd==='record'&&(!data.step||data.frames>=0))||
-      (cmd==='cancelTeach'&&!data.step)||
-      (cmd==='train'&&(data.manualActive||[1,2].includes(data.stream?.state)||!data.ready||data.step||data.pending))||
+      (cmd==='online'&&(!data.local||data.hotspot||data.pending||live.busy||dirty))||
+      (cmd==='setup'&&(data.hotspot||live.busy||dirty||data.pending))||
       (cmd==='pet'&&(data.local||data.pending||dirty||songDirty()||alarmDirty()||audioDirty))||
-      (['mic','speaker'].includes(cmd)&&(!data.local||live.busy))||
-      (card&&(!data.local||!(legacy?data.config[21]:live.sd)||(!stop&&(live.busy||data.pending))));
+      (cmd==='speaker'&&live.busy)||
+      (card&&(!(legacy?data.config[21]:live.sd)||(!stop&&(live.busy||data.pending))));
   }
 }
 function connected(){
@@ -608,7 +569,7 @@ function send(cmd,extra={},old=legacy,delay=3500){
   return new Promise((resolve,reject)=>{
     if(exchange||closing||!writer)return reject(Error('Wait for the current request.'));
     const id=++sequence;
-    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v1.5.0.')),delay);
+    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v2.0.0-alpha.1.')),delay);
     exchange={id,old,resolve,reject,timer};
     const line='\n'+(old?'@LUMI ':'@PIP ')+JSON.stringify({cmd,id,...extra})+'\n';
     writer.write(new TextEncoder().encode(line)).catch(e=>{if(exchange?.id===id)finish(e);});
@@ -640,19 +601,15 @@ $('configConnect').onclick=async()=>{
     port=p;
     reader=p.readable.getReader();writer=p.writable.getWriter();reading=listen();
     note('Reading settings from PiP…');
-    let data;
-    try{data=await send('read',{},false,1400);}
-    catch(e){
-      if(!e.message.startsWith('No response'))throw e;
-      legacy=true;data=await send('read');
-    }
+    const data=await send('read',{},false,3500);
+    if(!data.version?.startsWith('2.')||data.schema!==2)throw Error('Open the v1 Studio for this device. This installer edits PiP 2.0 only.');
     allowRX(typeof data.onboard==='boolean');
     validate(data.config,data.profile);
     loadLayout(data.config,data.profile);
     opening=false;state(data);connected();
     $('saved').textContent=data.pending?'Restart required':'Current settings';
     if(['installPage','start','help'].includes(sectionId))tab('dashboard');else tab(sectionId);
-    note(data.pending?'Saved changes apply after a power cycle.':legacy?'v1.2 Beta 1 connected. Install v1.5.0 for diagnostics, calibration and nicknames.':'');
+    note(data.pending?'Saved changes apply after a power cycle.': '');
     pollTimer=setInterval(()=>{
       if(!device||exchange||closing||saving||polling)return;
       const needTracks=device.player?.count&&!$('tracks').children.length;
@@ -713,12 +670,12 @@ $('load').onchange=async()=>{
 for(const btn of document.querySelectorAll('[data-cmd]')){
   btn.onclick=async()=>{
     const cmd=btn.dataset.cmd;
-    const warning={setup:'Pause chat and open the private PiP hotspot?',prepare:'Create missing folders on the inserted card?',forget:'Erase the trained wake phrase?',pet:'Restart offline until the next reset?'}[cmd];
+    const warning={setup:'Restart with a private PiP hotspot for five minutes?',prepare:'Create missing folders on the inserted card?',pet:'Restart and keep Wi-Fi disabled?',online:'Restart and connect to the saved network?'}[cmd];
     if(warning&&!confirm(warning))return;
     try{
       const reply=await request(cmd,cmd==='sync'?{utc:Math.floor(Date.now()/1000)}:{});
       state(reply);
-      note(({online:'Connecting to saved Wi-Fi…',setup:'Join the PiP network shown on the OLED.',record:'Speak when REC appears on PiP.',cancelTeach:'Training cancelled.',sync:'Clock synced.',train:'Watch the OLED and pause between examples.',forget:'Check the OLED for confirmation.',music:'Check the card status and OLED.',pet:'Restarting offline.',mic:'Speak now for three seconds, then listen for playback.',display:'Check the OLED for stripes.',led:'Check for red, green and blue.',speaker:'Listen for the speaker test.',prepare:'Check the card status for confirmation.',check:'Reading card information…'})[cmd]||'Display command sent.');
+      note(({online:'Connecting to saved Wi-Fi…',setup:'Join the PiP network shown on the OLED.',sync:'Clock synced.',music:'Check the card status and OLED.',pet:'Restarting offline.',display:'Check the OLED for stripes.',led:'Check for red, green and blue.',speaker:'Listen for the speaker test.',prepare:'Check the card status for confirmation.',check:'Reading card information…'})[cmd]||'Display command sent.');
     }catch(e){note(e.message,true);}
   };
 }

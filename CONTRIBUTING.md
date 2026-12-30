@@ -1,7 +1,7 @@
-# Contributing to PiP
+# Contributing to PiP 2
 
-Use the [build guide](README.md#build-and-test) to prepare the pinned framework. Make changes under `firmware/`, `flasher/` or `tools/`. Keep the generated checkout private and out of commits.
+Use the [build and test guide](README.md#build-and-test) for ESP-IDF and the self-contained Studio installer. Keep the application independent of assistant accounts, microphone input and AI services. Document any change to the external network requests or stored preferences.
 
-Run `sh tools/test.sh` for device logic and build the S3-Zero image after firmware changes. For Studio changes, run `npm ci && npm run site` in the flasher folder and run `python3 tools/test_studio.py` from the root with Playwright and Chromium available. Include a regression test for a bug fix.
+Test the affected device logic and editor. Report which [hardware checks](docs/hardware-check.md) ran on a real board. Keep backups, credentials, URLs with tokens, location data and generated builds out of commits.
 
-Describe how you tested your change and which items on the [hardware checklist](docs/hardware-check.md) still need physical testing. Preserve earlier release images and the USB handshake for supported devices. Keep backups, credentials, voice features and location data out of issues and pull requests.
+The main branch hosts stable PiP 1.x source. Keep development for 2.0 on its own branch until hardware validation is complete.

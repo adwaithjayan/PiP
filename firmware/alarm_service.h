@@ -7,7 +7,6 @@
 #include "behavior.h"
 #include "config.h"
 #include "esp_timer.h"
-#include "spoken_time.h"
 
 namespace pip {
 // USB stores the three slots separately from both calibration and audio settings.
@@ -37,41 +36,6 @@ public:
     Countdown::Change UpdateTimer(int64_t now, bool toggle) {
         std::lock_guard guard(lock_);
         return timer_.Update(now, toggle);
-    }
-    std::string Schedule(SpokenTime request, int64_t now) {
-        std::lock_guard guard(lock_);
-        char note[32];
-        if (request.kind == SpokenTime::CancelTimer)
-            return timer_.Cancel() ? "TIMER OFF" : "NO TIMER";
-        if (request.kind == SpokenTime::Timer) {
-            if (!timer_.Start(now, request.value))
-                return "TIMER ALREADY SET";
-            snprintf(note, sizeof(note), "TIMER %d:%02d", request.value / 60, request.value % 60);
-            return note;
-        }
-        if (request.kind != SpokenTime::Alarm && request.kind != SpokenTime::CancelAlarm)
-            return "CHECK TIME REQUEST";
-        if (clock_.ActiveSlot() >= 0)
-            return "STOP RING FIRST";
-        int64_t when = 0;
-        if (request.kind == SpokenTime::Alarm) {
-            const auto utc = time(nullptr);
-            when = AlarmClock::Next(utc, Config()[Options::Zone], request.value);
-            if (!when)
-                return "SYNC CLOCK FIRST";
-            if (clock_.Deadline() == when)
-                return "ALARM ALREADY SET";
-            if (clock_.Deadline() || clock_.Snoozed() == AlarmClock::Once)
-                return "CANCEL OLD ALARM";
-        } else if (!clock_.Deadline() && clock_.Snoozed() != AlarmClock::Once)
-            return "NO VOICE ALARM";
-        if (!SaveRecord("voiceOnce", when))
-            return "STORAGE ERROR";
-        clock_.Arm(when);
-        if (!when)
-            return "VOICE ALARM OFF";
-        snprintf(note, sizeof(note), "ALARM %02d:%02d", request.value / 60, request.value % 60);
-        return note;
     }
     const char* Save(int slot, Alarm setting, bool keep) {
         if (slot < 0 || slot >= AlarmClock::Count)

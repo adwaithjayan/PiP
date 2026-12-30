@@ -101,19 +101,11 @@ static void Management() {
     assert(songs.Find(1, Order::All, 0, 0) == 4 && songs.Find(4, Order::All, 0, 0) == -1);
     assert(songs.Find(4, Order::RepeatAll, 0, 0) == 1 && songs.Find(1, Order::All, -1, 0) == 4);
     assert(songs.Find(4, Order::RepeatOne, 0, 0) == 4 && songs.Find(1, Order::Shuffle, 0, 42) == 4);
-    assert(Command("Hey Lumi, play music!") == Intent::PlaylistStart);
-    assert(Command("Please play my playlist.") == Intent::PlaylistStart);
-    assert(Command("Play some music") == Intent::PlaylistStart);
-    assert(Command("Play track two, please") == Intent::Track2);
-    assert(Command("Play track 6.") == Intent::Track6);
-    assert(Command("Play track 7") == Intent::None);
-    assert(Command("Do not play music") == Intent::None);
-    assert(Command("Hey Moon play music", "Lumi") == Intent::None);
 }
 int main() {
     Management();
     Audio();
     puts(
-        "PASS HTTPS playlist, voice commands, bounded buffering, chunked MP3 and WAV, stop and "
+        "PASS HTTPS playlist, bounded buffering, chunked MP3 and WAV, stop and "
         "truncated audio");
 }

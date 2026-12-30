@@ -18,9 +18,6 @@ int main() {
            !Profile::Allowed("Blue  Bell"));
     assert(!Profile::Allowed("A name with more letters") && !Profile::Allowed("X9") &&
            !Profile::Allowed("PiP "));
-    assert(Command("Hey Blue Bell, show the clock.", "Blue Bell") == Intent::Clock);
-    assert(Command("Hey Lumi, show the clock.", "Blue Bell") == Intent::None);
-    assert(Command("Switch to pet mode", "PiP") == Intent::PetOnly);
 #define PIP_FIELD(key, initial, low, high) \
     p.key = low - 1;                       \
     assert(!p.Valid());                    \
@@ -30,8 +27,7 @@ int main() {
 #include "../profile_fields.inc"
 #undef PIP_FIELD
     assert(p.Valid());
-    p.micGain = 250;
-    assert(p.Amplify(28000) == 32767 && p.Amplify(-16000) == -32768);
+    static_assert(sizeof(Profile) == 176, "The v1.5 profile layout must remain compatible");
     Stroke touch;
     touch.Step(2000, true, false);
     assert(touch.Step(2450, false, false, 600) == 0);
@@ -43,5 +39,5 @@ int main() {
     assert(m.Sample(150, 0, 0, 0, 4000) && m.Change() == 5000);
     Behavior b;
     assert(b.Step(16000, 0, Phase::Pet, false, Mood::Calm, 0, 15).dim);
-    puts("PASS migration, assistant name, limits, gain and calibrated behavior");
+    puts("PASS migration, pet name, limits and calibrated behavior");
 }

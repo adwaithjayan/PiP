@@ -10,37 +10,16 @@
 #include "config.h"
 #include "media.h"
 #include "preferences.h"
-#include "settings.h"
+
 #include "streaming.h"
 #include "strip.h"
-#include "voice.h"
 
 namespace pip {
-enum Control : unsigned {
-    CyclePage = 1 << 12,
-    Home = 1 << 13,
-    ClockPage = 1 << 14,
-    WeatherPage = 1 << 15,
-    Offline = 1 << 16,
-    Train = 1 << 17,
-    Forget = 1 << 18,
-    Music = 1 << 19,
-    PadTalk = 1 << 20,
-    TestDisplay = 1 << 21,
-    TestLight = 1 << 22,
-    TestSpeaker = 1 << 23,
-    CheckCard = 1 << 24,
-    MakeFolders = 1 << 25,
-    RecordTake = 1 << 26,
-    CancelTeach = 1 << 27,
-    GoOnline = 1 << 28,
-    OpenWifi = 1 << 29
-};
 // The USB task takes peaks between polls. Audio and I2C stay in their owning tasks.
 struct Readings {
-    std::atomic<int> mic{-1}, delta{0}, touch{0}, oled{0}, card{0}, total{-1}, space{-1}, volume{0},
+    std::atomic<int> delta{0}, touch{0}, oled{0}, card{0}, total{-1}, space{-1}, volume{0},
         light{0};
-    std::atomic<unsigned> samples{0}, clipping{0};
+
     std::atomic<bool> caseReady{false};
     std::atomic<bool> imu{false}, online{false}, audioBusy{false};
     static void Peak(std::atomic<int>& field, int value) {
@@ -65,7 +44,8 @@ public:
     std::atomic<unsigned> actions{0};
     std::atomic<bool> local{false}, ready{false};
     std::atomic<int> cue{-1};
-    void Start(bool offline, Card& card) {
+    void Start(bool offline, bool hotspot, Card& card) {
+        hotspot_ = hotspot;
         card_ = &card;
         card_->Init();
         alarms.Init();
@@ -92,8 +72,8 @@ private:
     std::mutex settings_lock_;
     Card* card_ = nullptr;
     int start_ = -1;
-    bool changed_ = false;
-    Listening listening_ = MicMode();
+    bool changed_ = false, hotspot_ = false;
+
     Profile saved_{};
     void Reply(const char* result, int id, char* mobile = nullptr, size_t cap = 0) {
         auto root = cJSON_CreateObject();
@@ -101,29 +81,20 @@ private:
             return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "1.5.0");
+        cJSON_AddStringToObject(root, "version", "2.0.0-alpha.1");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
+        cJSON_AddBoolToObject(root, "hotspot", hotspot_);
+        cJSON_AddBoolToObject(root, "clockValid", time(nullptr) >= 1700000000);
         cJSON_AddBoolToObject(root, "ready", ready.load());
         cJSON_AddBoolToObject(root, "pending", changed_);
-        cJSON_AddBoolToObject(root, "trained", PersonalVoice().Ready());
-        cJSON_AddNumberToObject(root, "step", PersonalVoice().Step());
-        cJSON_AddNumberToObject(root, "frames", PersonalVoice().Frames());
-        cJSON_AddStringToObject(root, "takeNote", PersonalVoice().Note());
         cJSON_AddBoolToObject(root, "onboard", onboard.load());
         cJSON_AddBoolToObject(root, "streaming", streaming.load());
-        cJSON_AddBoolToObject(root, "manual", bool(listening_.manual));
-        cJSON_AddBoolToObject(root, "manualActive", bool(MicMode().manual));
-        cJSON_AddBoolToObject(root, "filter", bool(listening_.filter));
-        cJSON_AddBoolToObject(
-            root, "micPending",
-            listening_.manual != MicMode().manual || listening_.filter != MicMode().filter);
         auto pins = cJSON_AddArrayToObject(root, "config");
         Profile cfg = changed_ ? saved_ : Active();
         if (!changed_)
-            cfg.pins.values[Options::Extra] =
-                Settings("pip").GetBool("case_led", cfg.pins[Options::Extra]);
+            cfg.pins.values[Options::Extra] = GetSetting("case_led", cfg.pins[Options::Extra]);
         for (auto v : cfg.pins.values)
             cJSON_AddItemToArray(pins, cJSON_CreateNumber(v));
         auto profile = cJSON_AddObjectToObject(root, "profile");
@@ -143,9 +114,6 @@ private:
         cJSON_AddNumberToObject(live, "delta", readings.delta.exchange(0));
         cJSON_AddBoolToObject(live, "external", readings.caseReady.load());
         cJSON_AddNumberToObject(live, "strip", externalColor.load());
-        cJSON_AddNumberToObject(live, "samples", readings.samples.exchange(0));
-        cJSON_AddNumberToObject(live, "clipping", readings.clipping.exchange(0));
-        cJSON_AddNumberToObject(live, "mic", readings.mic.exchange(-1));
         cJSON_AddNumberToObject(live, "touch", readings.touch.exchange(0));
         cJSON_AddNumberToObject(live, "volume", readings.volume.load());
         cJSON_AddNumberToObject(live, "light", readings.light.load());
@@ -192,7 +160,7 @@ private:
         auto profile = cJSON_GetObjectItemCaseSensitive(root, "profile");
         auto name = cJSON_GetObjectItemCaseSensitive(profile, "name");
         if (!cJSON_IsString(name) || !Profile::Allowed(name->valuestring))
-            return "invalid assistant name";
+            return "invalid pet name";
         std::strcpy(c.name, name->valuestring);
 #define PIP_FIELD(key, initial, low, high)                        \
     {                                                             \
@@ -213,7 +181,7 @@ private:
         }
         if (!SaveRecord("profile2", c))
             return "storage error";
-        Settings("pip", true).SetBool("case_led", c.pins[Options::Extra]);
+        SetSetting("case_led", c.pins[Options::Extra], true);
         saved_ = c;
         changed_ = true;
         return "saved";
@@ -239,13 +207,6 @@ private:
                        ? "ok"
                        : "enable the external LED strip first or check the colour";
         }
-        if (cmd == "micMode") {
-            Listening choice{number("manual"), number("filter")};
-            if (!choice.Valid() || !SaveRecord("micMode", choice))
-                return "could not save microphone mode";
-            listening_ = choice;
-            return "ok";
-        }
         if (cmd == "wifi") {
             auto name = cJSON_GetObjectItemCaseSensitive(root, "ssidHex");
             auto key = cJSON_GetObjectItemCaseSensitive(root, "passHex");
@@ -253,7 +214,8 @@ private:
             if (!cJSON_IsString(name) || !cJSON_IsString(key) ||
                 !choice.Set(name->valuestring, key->valuestring))
                 return "check the Wi-Fi name and password length";
-            return SaveRecord("nextWifi", choice) ? "ok" : "storage error";
+            return SaveRecord("wifi2", choice) && SetSetting("net2", 1, true) ? "ok"
+                                                                              : "storage error";
         }
         if (cmd == "switches") {
             Switches prefs{number("onboard"), number("streaming")};
@@ -275,7 +237,7 @@ private:
         if (cmd == "streamErase")
             return streams.Store(number("slot"), nullptr, nullptr);
         if (cmd == "streamOptions")
-            return streams.Preferences(number("voice"), number("order"));
+            return streams.Preferences(number("order"));
         if (cmd == "streamStop") {
             streams.Stop();
             return "ok";
@@ -284,9 +246,10 @@ private:
             if (!streaming)
                 return "enable Wi-Fi playback in My music";
             int slot = number("slot");
-            if (local || !ready || PersonalVoice().Step() ||
-                (readings.audioBusy && !streams.Running()))
+            if (local || !ready || (readings.audioBusy && !streams.Running()))
                 return "connect to Wi-Fi and wait for idle";
+            if (time(nullptr) < 1700000000)
+                return "sync the clock before playing HTTPS music";
             if (!streams.Available(slot))
                 return "empty track";
             streams.requested = slot;
@@ -315,7 +278,7 @@ private:
             int slot = number("slot");
             if (slot < 0 || slot >= AlarmClock::Count)
                 return "invalid slot";
-            if (readings.audioBusy || (!local && !ready))
+            if (readings.audioBusy)
                 return "wait until PiP is idle";
             return alarms.Command(Request(int(Request::Test1) + slot));
         }
@@ -342,14 +305,14 @@ private:
             int index = number("index");
             if (index < 0 || index >= int(Cue::Count))
                 return "invalid sound";
-            if (!local || !Active().effects || readings.audioBusy || card_->Busy())
-                return "enable sounds and use idle pet-only mode";
+            if (!Active().effects || readings.audioBusy || card_->Busy())
+                return "enable sounds and stop playback";
             cue = index;
             return "ok";
         }
         if (cmd == "play") {
-            if (!local || !Config()[Options::Sd])
-                return "enable SD and use pet-only mode";
+            if (!Config()[Options::Sd])
+                return "enable SD first";
             bool playing = card_->Playing();
             if (!playing && (readings.audioBusy || card_->Busy()))
                 return "audio or card in use";
@@ -360,7 +323,7 @@ private:
             return "ok";
         }
         if (cmd == "pause" || cmd == "prev" || cmd == "next" || cmd == "stop") {
-            if (!local || !card_->Playing())
+            if (!card_->Playing())
                 return "start a track first";
             if (cmd == "pause")
                 card_->Pause();
@@ -375,47 +338,29 @@ private:
             timeval tv{static_cast<time_t>(v->valuedouble), 0};
             return settimeofday(&tv, nullptr) == 0 ? "ok" : "clock error";
         }
-        if (cmd == "record") {
-            if (!PersonalVoice().Step() || PersonalVoice().Frames() >= 0)
-                return "choose Teach and wait for the prompt";
-            actions.fetch_or(RecordTake);
-        } else if (cmd == "cancelTeach")
-            actions.fetch_or(CancelTeach);
-        else if (cmd == "online") {
-            if (!local || changed_ || readings.audioBusy)
+        if (cmd == "online" || cmd == "pet" || cmd == "setup") {
+            if (readings.audioBusy || changed_)
                 return "stop playback and apply pending settings first";
-            actions.fetch_or(GoOnline);
-        } else if (cmd == "setup") {
-            if (local || !ready || readings.audioBusy || PersonalVoice().Step())
-                return "wait for online idle";
-            actions.fetch_or(OpenWifi);
+            if (cmd == "online" && !HasNetwork())
+                return "save a network first";
+            actions.fetch_or(cmd == "online" ? GoOnline : cmd == "setup" ? OpenWifi : Offline);
         } else if (cmd == "clock")
             actions.fetch_or(ClockPage);
         else if (cmd == "weather")
             actions.fetch_or(WeatherPage);
         else if (cmd == "face")
             actions.fetch_or(Home);
-        else if (cmd == "pet")
-            actions.fetch_or(Offline);
-        else if (cmd == "train") {
-            if (MicMode().manual)
-                return "disable Talk only and restart before training";
-            if (!ready || local)
-                return "pair and wait for idle";
-            actions.fetch_or(Train);
-        } else if (cmd == "forget")
-            actions.fetch_or(Forget);
         else if (cmd == "display")
             actions.fetch_or(TestDisplay);
         else if (cmd == "led")
             actions.fetch_or(TestLight);
-        else if (cmd == "mic" || cmd == "speaker") {
-            if (!local || readings.audioBusy)
-                return "use idle pet-only mode for audio tests";
-            actions.fetch_or(cmd == "mic" ? unsigned(MicTest) : unsigned(TestSpeaker));
+        else if (cmd == "speaker") {
+            if (readings.audioBusy)
+                return "stop playback first";
+            actions.fetch_or(TestSpeaker);
         } else if (cmd == "check" || cmd == "prepare" || cmd == "music") {
-            if (!local || !Config()[Options::Sd])
-                return "enable SD and use pet-only mode";
+            if (!Config()[Options::Sd])
+                return "enable SD first";
             if (readings.audioBusy && !(cmd == "music" && readings.card == 1))
                 return "audio or card in use";
             actions.fetch_or(cmd == "check" ? CheckCard : cmd == "prepare" ? MakeFolders : Music);
@@ -442,7 +387,7 @@ public:
         std::string_view cmd = cJSON_IsString(field) ? field->valuestring : "";
         const char* result = cmd == "read"   ? "ok"
                              : cmd == "save" ? Save(json, true)
-                             : (cmd == "switches" || cmd == "micMode" || cmd == "strip")
+                             : (cmd == "switches" || cmd == "wifi" || cmd == "strip")
                                  ? Handle(json)
                                  : "USB required";
         Reply(result, 0, out, cap);

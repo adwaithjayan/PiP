@@ -1,5 +1,13 @@
 # PiP releases
 
+## v2.0.0-alpha.1 · Development
+
+- Standalone ESP-IDF build for the Waveshare S3-Zero. No local or cloud AI, microphone input or assistant account.
+- Wi-Fi starts disabled. Connect for optional music streaming, city weather and time sync. The phone editor uses a separate temporary hotspot.
+- Action replaces Talk. Repeat shakes for a grumpy reaction and use a stroke to calm PiP.
+- USB Studio for PiP 2.0 includes an offline installer with settings-preserving upgrades from verified v1.5.0 images.
+- See the [hardware checklist](docs/hardware-check.md) for remaining physical tests. The public stable release is still v1.5.0.
+
 ## v1.5.0 · Stable
 
 - Promote the Beta 4 feature set and update the OLED, phone setup and USB version to 1.5.0. Firmware behaviour and saved settings are unchanged.

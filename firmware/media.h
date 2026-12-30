@@ -13,8 +13,8 @@
 #include <memory>
 #include <mutex>
 #include "alarms.h"
-#include "application.h"
 #include "config.h"
+#include "https.h"
 #include "playback.h"
 
 namespace pip {
@@ -343,24 +343,20 @@ class Forecast {
     std::atomic<bool> running_{false}, day_{true};
     int64_t next_ = 0;
     void Fetch() {
-        auto http = Board::GetInstance().GetNetwork()->CreateHttp();
-        if (!http)
-            return;
+        Http http;
         char url[188];
         snprintf(url, sizeof(url),
                  "https://api.open-meteo.com/v1/"
                  "forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day",
                  Config()[Options::Lat] / 100., Config()[Options::Lon] / 100.);
-        http->SetTimeout(9000);
-        if (!http->Open("GET", url))
-            return;
-        auto status = http->GetStatusCode();
-        if (status && *status == 200) {
+        if (http.Open(url, 9000) && http.Status() == 200) {
             char reply[2048];
             size_t used = 0;
             while (used < sizeof(reply) - 1) {
-                auto n = http->Read(reply + used, sizeof(reply) - 1 - used);
-                if (!n || *n <= 0)
+                auto n = http.Read(reply + used, sizeof(reply) - 1 - used);
+                if (!n)
+                    return;
+                if (*n <= 0)
                     break;
                 used += *n;
             }
@@ -378,12 +374,11 @@ class Forecast {
             }
             cJSON_Delete(json);
         }
-        http->Close();
     }
 
 public:
     void Refresh(int64_t now) {
-        if (!Config()[Options::Weather] || now < next_ || running_)
+        if (time(nullptr) < 1700000000 || !Config()[Options::Weather] || now < next_ || running_)
             return;
         code_ = -1;
         next_ = now + 1800000;

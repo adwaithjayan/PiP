@@ -3,8 +3,8 @@
 #include <esp_mp3_dec.h>
 #include <atomic>
 #include <vector>
-#include "application.h"
 #include "sounds.h"
+#include "speaker.h"
 #include "stream_reader.h"
 
 namespace pip {
@@ -12,21 +12,16 @@ namespace pip {
 class Playback {
     esp_ae_rate_cvt_handle_t cvt_ = nullptr;
     void* decoder_ = nullptr;
-    std::vector<int16_t> pcm_, converted_, block_;
+    std::vector<int16_t> pcm_, converted_;
     std::vector<uint8_t> encoded_;
     int hz_ = 0;
     bool Output(int16_t* data, size_t count, int gain) {
-        auto& service = Application::GetInstance().GetAudioService();
-        auto* codec = Board::GetInstance().GetAudioCodec();
         while (count) {
             if (!Continue())
                 return false;
             auto chunk = std::min<size_t>(480, count);
-            block_.resize(chunk);
-            for (size_t i = 0; i < chunk; ++i)
-                block_[i] = int(data[i]) * gain / 100;
-            service.KeepOutputAlive();
-            codec->OutputData(block_);
+            if (!speaker.Write(data, chunk, gain))
+                return false;
             written += chunk;
             data += chunk;
             count -= chunk;
@@ -62,15 +57,9 @@ class Playback {
             return false;
         return Output(converted_.data(), out, gain);
     }
-    bool online_ = false;
     bool Continue() {
         while (paused_ && jump_ == 0)
             vTaskDelay(pdMS_TO_TICKS(30));
-        if (online_) {
-            auto& app = Application::GetInstance();
-            if (app.GetDeviceState() != kDeviceStateIdle || !app.GetAudioService().IsPlaybackIdle())
-                return false;
-        }
         return jump_ == 0;
     }
     std::atomic<bool>& paused_;
@@ -79,9 +68,7 @@ class Playback {
 public:
     uint32_t written = 0;
     Playback(std::atomic<bool>& paused, std::atomic<int>& jump)
-        : pcm_(2304), paused_(paused), jump_(jump) {
-        block_.reserve(480);
-    }
+        : pcm_(2304), paused_(paused), jump_(jump) {}
     Playback(const Playback&) = delete;
     ~Playback() {
         if (cvt_)
@@ -143,7 +130,6 @@ public:
     template <class Source, class Started>
     bool Stream(Source& source, std::atomic<int>& seconds, Started started) {
         bool starting = true;
-        online_ = true;
         StreamReader<Source> frames(source);
         if (!frames.Open())
             return false;

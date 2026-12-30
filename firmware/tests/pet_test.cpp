@@ -29,14 +29,14 @@ int main() {
     auto active = pet.Step(285000, Shake, Phase::Listening, false, Mood::Sad, 5000);
     assert(active.phase == Phase::Listening && !active.offline && !active.dim &&
            active.mood == Mood::Curious);
-    active = pet.Step(285300, Hold, Phase::Speaking, false, Emotion("loving"), 15500);
+    active = pet.Step(285300, Hold, Phase::Speaking, false, Mood::Love, 15500);
     assert(active.mouth == 3 && active.mood == Mood::Love && !active.dim);
     for (int i = 1; i <= 3; ++i) {
-        active = pet.Step(285300 + 50 * i, 0, Phase::Speaking, false, Emotion("happy"), 0);
+        active = pet.Step(285300 + 50 * i, 0, Phase::Speaking, false, Mood::Happy, 0);
         assert(active.mouth == 3 - i);
     }
     assert(step(285500).offline && !step(285510).dim);
-    assert(Emotion("angry") == Mood::Grumpy && Emotion("unexpected") == Mood::Calm);
+
     Motion imu;
     assert(!imu.Sample(1, 0, 0, 8192));
     assert(!imu.Sample(51, 0, 0, 8192));
@@ -45,15 +45,19 @@ int main() {
     assert(imu.Sample(701, 17000, 0, 8192));
     assert(!imu.Sample(751, -32768, 32767, 32767));
     assert(!imu.Sample(801, 32767, -32768, -32768));
-    MicCheck mic;
-    using M = MicCheck::Change;
-    assert(mic.Update(5, false, true) == M::None && mic.Current(5) == Phase::Pet);
-    assert(mic.Update(100, true, true) == M::Record);
-    assert(mic.Update(3050, true, true) == M::None && mic.Current(3050) == Phase::Listening);
-    assert(mic.Update(3100, true, false) == M::Play && mic.Current(3100) == Phase::Speaking);
-    assert(mic.Update(3200, true, true) == M::None);
-    assert(mic.Current(6300) == Phase::Pet);
-    assert(mic.Update(6300, true, true) == M::Record);
+    Behavior play(9);
+    auto mood = [&](int64_t ms, unsigned action) {
+        return play.Step(ms, action, Phase::Pet, false, Mood::Calm, 0).mood;
+    };
+    assert(mood(0, Shake) == Mood::Dizzy);
+    assert(mood(3500, Shake) == Mood::Grumpy);
+    assert(mood(4400, Cuddle) == Mood::Love);
+    auto hello = mood(7800, Tap);
+    assert(hello == Mood::Love || hello == Mood::Wink);
+    assert(mood(12000, Shake) == Mood::Dizzy);
+    assert(mood(24000, Shake) == Mood::Dizzy);
+    assert(mood(135000, 0) == Mood::Sleep);
+    assert(mood(136000, Tap) == Mood::Happy);
     Countdown alarm;
     using C = Countdown::Change;
     assert(alarm.Update(2200, true) == C::Started && alarm.Seconds(2200) == 300);
@@ -78,7 +82,7 @@ int main() {
     f.Dot(128, 64);
     f.Dot(127, 63);
     assert(f.bytes[1024] == 0x80 && f.bytes[0] == 0x40);
-    f.Text("XIAOZHI.ME 123456", 60, 2);
+    f.Text("PIP 123456", 60, 2);
     for (int i = 0; i < 2000; ++i) {
         int64_t t = 180000000000LL + i * 50;
         auto p = pet.Step(t, i % 97 == 0 ? unsigned(Tap) : 0, static_cast<Phase>((i / 100) % 4),
@@ -87,7 +91,7 @@ int main() {
         assert(f.bytes[0] == 0x40);
     }
     puts(
-        "PASS: modes, gestures, offline fallback, motion filtering, mic check, countdown, ten "
+        "PASS: modes, gestures, offline fallback, motion filtering, play memory, countdown, ten "
         "faces, page "
         "layout and long uptime");
 }

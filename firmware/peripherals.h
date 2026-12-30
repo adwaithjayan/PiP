@@ -7,7 +7,7 @@
 
 namespace pip {
 // Only the pet task touches I2C. Neither a slow OLED nor a missing sensor
-// holds a lock required by the voice, Wi-Fi or button tasks.
+// holds a lock required by the audio, Wi-Fi or button tasks.
 class Peripherals {
 public:
     void Init() {

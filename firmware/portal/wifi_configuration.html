@@ -15,10 +15,10 @@ details{border-top:1px solid #51655c;padding-top:18px;margin-top:24px}summary{co
 </style>
 <main>
 <header><svg viewBox="0 0 60 40" fill="currentColor" aria-hidden="true"><path d="M30 11Q12 5 19 2Q28 0 30 8Q33 0 43 1Q46 8 30 11"/><rect x="6" y="13" width="12" height="18" rx="6"/><rect x="42" y="13" width="12" height="18" rx="6"/><path d="M24 29Q30 38 36 29" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>PiP</header>
-<details id="phone"><summary>Device settings · v1.5.0</summary>
+<details id="phone"><summary>Device settings · v2.0.0-alpha.1</summary>
 <p>Edit your PiP on its private Wi-Fi network. Stop using USB settings while editing here.</p>
 <form id="prefs"><fieldset id="mobile" disabled>
-<label>Assistant nickname<input id="nick" maxlength="16" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label>
+<label>Pet name<input id="nick" maxlength="16" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label>
 <label>First screen<select id="page"><option value="0">Pet</option><option value="1">Clock</option><option value="2">Weather</option></select></label>
 <label>UTC offset (minutes)<input type="number" required id="zone" min="-720" max="840"></label>
 <label>OLED contrast<input id="contrast" required type="number" min="12" max="255"></label>
@@ -27,32 +27,26 @@ details{border-top:1px solid #51655c;padding-top:18px;margin-top:24px}summary{co
 <label>Light intensity (%)<input id="level" required type="number" min="5" max="100"></label>
 <label><input id="onboard" type="checkbox">Onboard light</label>
 <label><input id="extra" type="checkbox">External strip on the configured pin</label>
-<label>Mic gain (%)<input id="micGain" type="number" required min="25" max="250"></label>
-<label><input id="manual" type="checkbox">Talk only · pause both wake phrases</label>
-<p>Press Talk to speak, then press again to send. PiP ends a turn after 15 seconds.</p>
-<label><input id="filter" type="checkbox">Reduce rumble and background noise</label>
 <label><input id="sounds" type="checkbox">Pet sounds</label>
 <label><input id="streams" type="checkbox">Allow personal Wi-Fi playback</label>
 <button>Save settings</button></fieldset></form>
 <p id="result" role="status"></p>
-<p>Press RESET after saving to apply changes. To change Wi-Fi, connect below before resetting. Use USB Studio for wiring and wake training.</p></details>
+<p>Press RESET after saving to apply changes. To change Wi-Fi, connect below before resetting. Use USB Studio for pin changes.</p></details>
 <details><summary>External lighting</summary>
 <label for="tint">Colour for the enabled strip</label><input type="color" id="tint" value="#ee6096" style="height:56px;padding:5px">
 <div class="row"><button id="tintApply">Apply</button><button id="rainbow">Rainbow</button><button id="follow">Follow</button></div>
 <p id="lampNote" role="status">Preview until reset or the next lighting command.</p></details>
 <h1>Connect to Wi-Fi</h1>
-<p>Choose your 2.4 GHz network. PiP will remember it on this device.</p>
+<p>Enter your 2.4 GHz network. PiP saves it locally and tries it after reset.</p>
 <form id="join">
-<label for="nearby">Nearby networks</label>
-<div class="row"><select id="nearby"><option>Searching…</option></select><button type="button" id="scan">Refresh</button></div>
 <label for="ssid">Network name</label><input id="ssid" maxlength="32" required autocomplete="off" autocapitalize="none" spellcheck="false">
-<label for="pass">Password</label><div class="row"><input id="pass" type="password" maxlength="64" autocomplete="off"><button type="button" id="show">Show</button></div>
-<button id="go">Connect PiP</button><p id="status" role="status"></p>
+<label for="pass">Password</label><div class="row"><input id="pass" type="password" maxlength="63" autocomplete="off"><button type="button" id="show">Show</button></div>
+<button id="go">Save Wi-Fi</button><p id="status" role="status"></p>
 </form>
-<button id="leave">Exit setup</button><footer>Voice conversations use XiaoZhi online. For offline pet mode, hold the Talk button while resetting PiP, then release it when the face appears.</footer>
+<p>Press RESET to close setup.</p><footer>Wi-Fi is for clock sync, optional weather and music. Hold the front button during reset to disable Wi-Fi.</footer></footer>
 </main>
 <script>
-const $=id=>document.getElementById(id), networks=$('nearby'), pass=$('pass'), ssid=$('ssid'), msg=$('status');
+const $=id=>document.getElementById(id), pass=$('pass'), ssid=$('ssid'), msg=$('status');
 let cfg;
 async function action(cmd,extra={}){
  const r=await fetch('/pip',{method:'POST',headers:{'Content-Type':'application/json','X-PiP':'settings'},body:JSON.stringify({cmd,...extra})});
@@ -74,8 +68,8 @@ $('phone').ontoggle=async()=>{
   if(x.pending)throw Error('Press RESET to apply earlier changes before editing.');
   cfg=x;
   const p=x.profile,c=x.config;
-  for(const [id,v] of Object.entries({nick:p.name,page:c[27],zone:c[23],contrast:p.contrast,nap:p.nap,limit:p.volumeLimit,level:c[19],micGain:p.micGain??100}))$(id).value=v;
-  for(const [id,v] of Object.entries({onboard:x.onboard,extra:c[20],sounds:p.effects,streams:x.streaming,manual:x.manual,filter:x.filter}))$(id).checked=!!v;
+  for(const [id,v] of Object.entries({nick:p.name,page:c[27],zone:c[23],contrast:p.contrast,nap:p.nap,limit:p.volumeLimit,level:c[19]}))$(id).value=v;
+  for(const [id,v] of Object.entries({onboard:x.onboard,extra:c[20],sounds:p.effects,streams:x.streaming}))$(id).checked=!!v;
   $('mobile').disabled=false;
   $('result').textContent='';
  }catch(e){$('result').textContent=e.message}
@@ -84,43 +78,26 @@ $('prefs').onsubmit=async e=>{
  e.preventDefault();if(!cfg||$('mobile').disabled)return;
  $('mobile').disabled=true;
  try{
-  const c=cfg.config.slice(),p={...cfg.profile,name:$('nick').value,nap:+$('nap').value,contrast:+$('contrast').value,volumeLimit:+$('limit').value,micGain:+$('micGain').value,effects:+$('sounds').checked};
+  const c=cfg.config.slice(),p={...cfg.profile,name:$('nick').value,nap:+$('nap').value,contrast:+$('contrast').value,volumeLimit:+$('limit').value,effects:+$('sounds').checked};
   c[27]=+$('page').value;c[23]=+$('zone').value;c[19]=+$('level').value;c[20]=+$('extra').checked;
   const saved=await action('save',{schema:cfg.schema,profile:p,config:c});
   if(saved.profile.name!==p.name||saved.config.some((v,i)=>v!==c[i]))throw Error('Check the saved settings again.');
   $('result').textContent='Profile saved. Saving switches…';
-  await action('micMode',{manual:+$('manual').checked,filter:+$('filter').checked});
   await action('switches',{onboard:+$('onboard').checked,streaming:+$('streams').checked});
   $('result').textContent='Saved. Press RESET to apply your changes.';
  }catch(err){$('result').textContent='Check settings before resetting. '+err.message;$('mobile').disabled=false}
 };
-$('leave').onclick=async()=>{
- try{await fetch('/exit',{method:'POST'});msg.textContent='Leaving setup. Reconnect your phone to Wi-Fi.'}
- catch{msg.textContent='Press RESET to exit setup.'}
-};
-async function scan(){
- $('scan').disabled=true;
- try{
-  const d=await (await fetch('/scan',{cache:'no-store'})).json();
-  networks.replaceChildren(new Option('Choose a network',''));
-  for(const name of new Set(d.aps.map(x=>x.ssid))) if(name) networks.add(new Option(name,name));
-  if(networks.length===1) networks.options[0].text='Enter a name below';
- }catch{networks.replaceChildren(new Option('Enter a name below',''))}
- finally{$('scan').disabled=false}
-}
-networks.onchange=()=>{ssid.value=networks.value;pass.focus()};
-$('scan').onclick=scan;
 $('show').onclick=()=>{const hidden=pass.type==='password';pass.type=hidden?'text':'password';$('show').textContent=hidden?'Hide':'Show'};
 $('join').onsubmit=async e=>{
  e.preventDefault();if($('go').disabled)return;
  if(new TextEncoder().encode(ssid.value).length>32){msg.textContent='The network name exceeds 32 bytes.';return}
- $('go').disabled=true;msg.textContent='Checking the connection…';
+ $('go').disabled=true;
+ const hex=s=>[...new TextEncoder().encode(s)].map(x=>x.toString(16).padStart(2,'0')).join('');
  try{
-  const res=await fetch('/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid:ssid.value,password:pass.value})});
-  if(!(await res.json()).success)throw Error();
-  pass.value='';location.replace('/done.html');
- }catch{msg.textContent='Could not join. Check the name, password and 2.4 GHz signal.';$('go').disabled=false}
+  await action('wifi',{ssidHex:hex(ssid.value),passHex:hex(pass.value)});
+  pass.value='';msg.textContent='Saved. Press RESET to connect.';
+ }catch(e){msg.textContent=e.message}
+ $('go').disabled=false;
 };
-scan();
 </script>
 </html>

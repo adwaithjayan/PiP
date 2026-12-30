@@ -3,12 +3,12 @@ description: Report a reproducible problem with the firmware, wiring or USB edit
 body:
   - type: markdown
     attributes:
-      value: Keep Wi-Fi passwords, pairing codes, location, raw logs and flash backups private.
+      value: Keep Wi-Fi passwords, music links, location, raw logs and flash backups private.
   - type: input
     id: version
     attributes:
       label: PiP firmware version
-      placeholder: v1.2.0-beta.2
+      placeholder: v2.0.0-alpha.1
     validations:
       required: true
   - type: textarea

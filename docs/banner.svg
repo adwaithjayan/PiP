@@ -12,7 +12,7 @@
 <g font-family="Arial, sans-serif" fill="#163e38">
 <text x="58" y="230" font-size="100" font-weight="bold" letter-spacing="-7">PiP</text>
 <text x="58" y="284" font-size="32" font-weight="bold" letter-spacing="-1">A pocket pet for the S3-Zero</text>
-<text x="60" y="323" font-size="19">OLED expressions, touch and voice chat</text>
+<text x="60" y="323" font-size="19">OLED expressions, touch and music</text>
 </g><g transform="translate(548 14) scale(1.53)">
 <defs>
  <linearGradient id="steel" x2=".7" y2="1"><stop stop-color="#f2f7f6"/><stop offset=".48" stop-color="#acbcbc"/><stop offset=".7" stop-color="#ecf0e5"/><stop offset="1" stop-color="#849795"/></linearGradient>

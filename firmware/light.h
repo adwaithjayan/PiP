@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../device_state.h"
+
 #include "behavior.h"
 
 namespace pip {
@@ -34,7 +34,6 @@ inline Rgb Pulse(Rgb color, int64_t now, int period, int floor = 25) {
 
 struct LightState {
     LightMode mode = LightMode::Mood;
-    DeviceState state = kDeviceStateIdle;
     bool local = false;
     bool error = false;
     bool pairing = false;
@@ -43,14 +42,10 @@ struct LightState {
 };
 
 // Only the pet task samples the display and audio state. Keep the light in
-// sync with the current face, including the offline microphone check.
+// sync with the current face, including the music player.
 inline Rgb LightColor(int64_t now, const Pose& p, const LightState& s) {
     if (s.mode == LightMode::Off)
         return {};
-    if (s.state == kDeviceStateUpgrading)
-        return Pulse({12, 12, 12}, now, 1900);
-    if (s.state == kDeviceStateFatalError)
-        return {20, 0, 0};
     if (s.pairing)
         return Pulse({22, 7, 0}, now, 1700);
     if (p.dim || p.blank)
@@ -71,11 +66,7 @@ inline Rgb LightColor(int64_t now, const Pose& p, const LightState& s) {
         return Pulse({24, 17, 0}, now, 1000, 12);
     if (s.error)
         return Pulse({20, 0, 0}, now, 2200);
-    if (s.state == kDeviceStateWifiConfiguring)
-        return Pulse({22, 7, 0}, now, 1700);
     if (!s.local) {
-        if (s.state == kDeviceStateStarting || s.state == kDeviceStateActivating)
-            return Pulse({14, 0, 24}, now, 1800);
         if (p.offline)
             return Pulse({20, 0, 0}, now, 2200);
     }

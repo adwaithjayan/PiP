@@ -5,6 +5,7 @@
 #include <memory>
 #include <mutex>
 #include "config.h"
+#include "https.h"
 #include "playback.h"
 #include "playlist.h"
 
@@ -14,7 +15,7 @@ public:
     enum class State { Stopped, Opening, Playing, Finished, Network, Link, Audio, Memory, Empty };
     static constexpr int First = Playlist::Limit;
     std::atomic<int> requested{-1};
-    std::atomic<bool> voice{true}, paused{false};
+    std::atomic<bool> paused{false};
     std::atomic<State> state{State::Stopped};
     bool Running() const {
         auto s = state.load();
@@ -28,19 +29,13 @@ public:
                 StreamTrack::Link(slot.url))
                 list_.slots[i] = slot;
         }
-        int32_t v = 1;
-        if (LoadRecord("streamVoice", v) && v >= 0 && v <= 7) {
-            voice = v & 1;
-            order_ = v / 2;
-        }
+        int32_t v = 0;
+        if (LoadRecord("order2", v) && v >= 0 && v <= 3)
+            order_ = v;
     }
-    const char* Preferences(int useVoice, int order) {
-        if (useVoice < 0 || useVoice > 1 || order < 0 || order > 3)
-            return "invalid music options";
-        int32_t v = useVoice + order * 2;
-        if (!SaveRecord("streamVoice", v))
-            return "storage full";
-        voice = useVoice;
+    const char* Preferences(int order) {
+        if (order < 0 || order > 3 || !SaveRecord("order2", order))
+            return "invalid music order";
         order_ = order;
         return "ok";
     }
@@ -81,7 +76,6 @@ public:
         cJSON_AddNumberToObject(obj, "index", Running() ? index_.load() : -1);
         cJSON_AddNumberToObject(obj, "seconds", seconds_.load());
         cJSON_AddBoolToObject(obj, "paused", paused.load());
-        cJSON_AddBoolToObject(obj, "voice", voice.load());
         cJSON_AddNumberToObject(obj, "order", order_.load());
         auto titles = cJSON_AddArrayToObject(obj, "titles");
         std::lock_guard guard(lock_);
@@ -147,19 +141,11 @@ private:
         return keys[n];
     }
     State Fetch(Http& http, const char* url) {
-        http.SetTimeout(6500);
-        http.SetHeader("Accept-Encoding", "identity");
-        if (!http.Open("GET", url))
+        if (!http.Open(url, 6500))
             return State::Network;
         if (jump_)
             return State::Stopped;
-        auto status = http.GetStatusCode();
-        if (!status)
-            return State::Network;
-        if (*status != 200)
-            return State::Link;
-        auto type = http.GetResponseHeader("content-type");
-        if (type.find("text/") == 0 || type.find("application/json") == 0)
+        if (http.Status() != 200)
             return State::Link;
         StreamWindow source(http, jump_);
         if (!source.Allocated())
@@ -176,11 +162,8 @@ private:
             seconds_ = 0;
             State result = State::Stopped;
             if (!jump_) {
-                auto http = Board::GetInstance().GetNetwork()->CreateHttp();
-                if (!http)
-                    return State::Memory;
-                result = Fetch(*http, list_.slots[i].url);
-                http->Close();
+                Http http;
+                result = Fetch(http, list_.slots[i].url);
             }
             int cmd = jump_.exchange(0);
             if (cmd == -2)

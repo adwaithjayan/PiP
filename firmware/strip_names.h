@@ -37,31 +37,5 @@ inline uint32_t Parse(std::string_view color) {
     }
     return value;
 }
-inline uint32_t Request(std::string_view s) {
-    for (std::string_view prefix :
-         {"set the ", "set ", "change the ", "change ", "turn the ", "turn ", "make the ", "make "})
-        if (s.substr(0, prefix.size()) == prefix) {
-            s.remove_prefix(prefix.size());
-            break;
-        }
-    for (std::string_view target :
-         {"external led strip ", "external led ", "external leds ", "external light ",
-          "external lights ", "led strip ", "case light ", "case led ", "strip "}) {
-        if (s.substr(0, target.size()) != target)
-            continue;
-        s.remove_prefix(target.size());
-        for (std::string_view p : {"color to ", "colour to ", "to "})
-            if (s.substr(0, p.size()) == p) {
-                s.remove_prefix(p.size());
-                break;
-            }
-        return Parse(s);
-    }
-    if (s == "off the external led" || s == "off the strip")
-        return 0;
-    if (s == "on the external led" || s == "on the strip")
-        return Follow;
-    return Invalid;
-}
 }  // namespace Strip
 }  // namespace pip

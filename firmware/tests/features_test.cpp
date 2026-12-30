@@ -1,5 +1,4 @@
 #include "../options.h"
-#include "../wake.h"
 #include "../wave.h"
 #include <cassert>
 using namespace pip;
@@ -38,37 +37,6 @@ static void Gestures() {
   assert(f.Step(4520, false, false) == 0);
   assert(f.Step(5000, true, false) == 0);
   assert(f.Step(6100, false, false) == 0);
-  assert(Command("Hey Lumi, please switch to pet mode!") == Intent::PetOnly);
-  assert(Command("Show your face.") == Intent::Face);
-  assert(Command("Show the clock, please.") == Intent::Clock);
-  assert(Command("Show weather") == Intent::Weather);
-  assert(Command("Do not switch to pet mode.") == Intent::None);
-  assert(Command("What is the weather?") == Intent::Weather);
-}
-static void Voice() {
-  int16_t loud[160], silence[160]{};
-  for (int i = 0; i < 160; ++i)
-    loud[i] = int16_t(2000 * std::sin(i * 0.19));
-  Segment input;
-  Signature sig;
-  for (int i = 0; i < 300; ++i)
-    assert(!input.Feed(loud, sig));
-  for (int i = 0; i < 50; ++i)
-    assert(!input.Feed(silence, sig));
-  for (int i = 0; i < 66; ++i)
-    assert(!input.Feed(loud, sig));
-  for (int i = 0; i < 23; ++i)
-    assert(!input.Feed(silence, sig));
-  assert(input.Feed(silence, sig) && sig.frames == 66);
-  VoiceKey key{{sig, sig, sig}};
-  assert(key.Valid() && key.Match(sig));
-  sig.frames = 160;
-  assert(!key.Match(sig));
-  sig.frames = 66;
-  for (auto &row : sig.bands)
-    for (auto &bin : row)
-      bin = 60;
-  assert(!key.Match(sig));
 }
 static void Playback() {
   unsigned char data[48] = {
@@ -104,8 +72,8 @@ static void Playback() {
 int main() {
   Layout();
   Gestures();
-  Voice();
+
   Playback();
-  puts("PASS GPIO validation, gestures, commands, wake recovery and WAV "
+  puts("PASS GPIO validation, gestures, and WAV "
        "parsing");
 }

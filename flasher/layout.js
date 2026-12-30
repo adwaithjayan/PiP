@@ -25,13 +25,13 @@ const intros={
  hardware:'Review the wiring before saving a new layout.',
  diagnostics:'Check connected components and calibrate their response.',
  petPage:'Set how PiP responds to touch, movement and time alone.',
- assistant:'Give your assistant a name and teach a personal wake phrase.',
+
  lighting:'Configure the onboard light and an optional external strip.',
  alarmPage:'Choose a time, repeat days and sound for each alarm.',
  clockPage:'Choose the first screen and set your local time.',
  musicPage:'Prepare up to six tracks here. Connect by USB to save them to PiP for Wi-Fi playback.',
  storage:'Prepare a FAT32 card and control offline playback.',
- start:'Wire the S3-Zero, pair with XiaoZhi or start offline.',
+ start:'Wire the S3-Zero and set up Wi-Fi, music and weather.',
  help:'Recover a connection and check common wiring problems.'
 };
 let sectionId='installPage';
@@ -51,10 +51,10 @@ function tab(id) {
   $('intro').textContent=intros[id];
   $('guide').hidden=id==='start';
   $('form').hidden=!$('form').contains($(id));
-  $('requirement').textContent='Connect a running PiP via USB to read settings. Use v1.5 or later for Wi-Fi music.';
+  $('requirement').textContent='Connect a running PiP via USB to read settings. Use PiP 2.0 for Wi-Fi music.';
   $('deviceNote').hidden=['installPage','start','help','musicPage'].includes(id)||!!device;
   if(device && !device.schema && id==='diagnostics') {
-    $('requirement').textContent='Install v1.5.0 to use live readings and hardware checks.';
+    $('requirement').textContent='Install PiP 2.0 to use live readings and hardware checks.';
     $('deviceNote').hidden=false;
   }
   menu(false);
