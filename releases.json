@@ -1,5 +1,10 @@
 [
   {
+    "tag": "v2.0.0-alpha.2",
+    "label": "v2.0.0-alpha.2",
+    "sha256": "6cfdb7a177d2bdceebf6f0fed813cec907228d2d9bfa4420338f32c2eb3bd162"
+  },
+  {
     "tag": "v2.0.0-alpha.1",
     "label": "v2.0.0-alpha.1",
     "sha256": "4feaeb37fd247e665c9ff45de167818086b91ee706d6a12d8f3b45ead7ba63d0"
