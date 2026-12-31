@@ -79,7 +79,7 @@ with sync_playwright() as p:
  page.route('https://pip.test/**',lambda rt:rt.fulfill(body=html,content_type='text/html'))
  page.route('https://pip.test/old.bin',lambda rt:rt.fulfill(path=previous,content_type='application/octet-stream'))
  page.goto('https://pip.test/')
- assert page.input_value('#version')=='v'+version and page.inner_text('#channel')=='Alpha 2'
+ assert page.input_value('#version')=='v'+version and page.inner_text('#channel')=='Alpha 3'
  assert page.locator('#releaseList .releaseRow').count()==1 and page.locator('#version option').count()==1
  for case in [{'chip':'ESP32'},{'chip':'ESP32-C3'},{'chip':'ESP32-C6'},{'size':'8MB'},{'secure':True},{'sboot':True},{'encr':1}]:
   page.evaluate('c=>Object.assign(opts,c)',case)
@@ -150,9 +150,11 @@ with sync_playwright() as p:
  assert page.evaluate('stats.writes===1')
  assert not errors,errors
  print('PASS different partitions, app and assets require explicit full install')
- if len(sys.argv)>2:
-  alpha=Path(sys.argv[2]).resolve()
-  assert hashlib.sha256(alpha.read_bytes()).hexdigest()=='4feaeb37fd247e665c9ff45de167818086b91ee706d6a12d8f3b45ead7ba63d0'
+ for n,path in enumerate(sys.argv[2:],1):
+  alpha=Path(path).resolve()
+  assert hashlib.sha256(alpha.read_bytes()).hexdigest()==[
+   '4feaeb37fd247e665c9ff45de167818086b91ee706d6a12d8f3b45ead7ba63d0',
+   '6cfdb7a177d2bdceebf6f0fed813cec907228d2d9bfa4420338f32c2eb3bd162'][n-1]
   page.route('https://pip.test/old.bin',lambda rt:rt.fulfill(path=alpha,content_type='application/octet-stream'))
   page.evaluate('opts.changed=0')
   connect()
@@ -163,7 +165,8 @@ with sync_playwright() as p:
   page.check('#agree')
   page.click('#install')
   page.wait_for_selector('#start')
-  assert page.evaluate('stats.writes===2 && stats.addr===65536 && stats.saved')
+  assert page.evaluate('stats.writes')==n+1 and page.evaluate('stats.addr===65536 && stats.saved')
   assert page.evaluate('stats.digest')==hashlib.sha256(data[65536:]).hexdigest()
-  print('PASS Alpha 1 to Alpha 2 upgrade, settings preserved and application verified')
+  print(f'PASS Alpha {n} to Alpha 3 upgrade, settings preserved and application verified')
+  page.click('nav [data-id=installPage]')
  b.close()

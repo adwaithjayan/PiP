@@ -4,6 +4,7 @@
 #include <esp_log.h>
 #include "config.h"
 #include "face.h"
+#include "gesture_model.h"
 
 namespace pip {
 // Only the pet task touches I2C. Neither a slow OLED nor a missing sensor
@@ -93,8 +94,10 @@ public:
         auto axis = [&](int k) { return static_cast<int16_t>((raw[k] << 8) | raw[k + 1]); };
         // Smooth small changes while allowing a deliberate tilt to guide the gaze.
         tilt_ = (2 * tilt_ + std::clamp(int(axis(0)) / 640, -9, 9) * 8) / 3;
-        return motion_.Sample(ms, axis(0), axis(2), axis(4), Active().shake);
+        sample_ = {axis(0), axis(2), axis(4)};
+        return motion_.Sample(ms, sample_.x, sample_.y, sample_.z, Active().shake);
     }
+    Acceleration Sample() const { return imu_ ? sample_ : Acceleration{}; }
     int Tilt() const { return imu_ ? tilt_ / 8 : 0; }
     int Oled() const { return oled_ ? address_ : 0; }
     bool Imu() const { return imu_ != nullptr; }
@@ -129,6 +132,7 @@ private:
     Frame last_;
     int tilt_ = 0;
     Motion motion_;
+    Acceleration sample_{};
     int power_ = -1, address_ = 0;
     i2c_master_dev_handle_t Attach(uint8_t a, uint8_t b) {
         for (uint8_t addr : {a, b}) {

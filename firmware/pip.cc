@@ -6,6 +6,7 @@
 #include "peripherals.h"
 #include "pixels.h"
 #include "scenes.h"
+#include "gesture_play.h"
 
 namespace pip {
 static int64_t Millis() {
@@ -47,6 +48,7 @@ class Pet {
     Alarm ringing_{};
     int ring_ = -1;
     Behavior brain_{esp_random()};
+    GesturePlay play_;
     Frame frame_;
     Peripherals bus_;
     LightState lights_;
@@ -234,6 +236,26 @@ class Pet {
         readings.total = card_.total.load();
         readings.space = card_.freeSpace.load();
     }
+    void Gestures(unsigned& event, int64_t now) {
+        const bool blocked = ring_ >= 0 || wifi_.setup || localVoice.Busy() ||
+                             localVoice.slot >= 0 || card_.Busy() || usb_.streams.Running() ||
+                             now < lights_.alarm_until || now < snooze_until_ ||
+                             now < display_test_ || !bus_.Oled();
+        if (event || ring_ >= 0 || card_.Playing() || usb_.streams.Running() || localVoice.Busy() ||
+            gestureCoach.Teaching())
+            play_.Stop();
+        const bool training = gestureCoach.Teaching();
+        int result =
+            gestureCoach.Step(now, bus_.Sample(), bus_.Imu(), blocked, event & Shake,
+                              [](const GestureModel& m) { return SaveRecord("gestures3", m); });
+        if (training || gestureCoach.Teaching()) event &= ~Shake;
+        if (result >= 0 && !blocked && !event) {
+            play_.Start(now, result);
+            event |= Cuddle;
+            hint_until_ = 0;
+        } else if (training && !gestureCoach.Teaching() && result < 0 && !blocked)
+            Note(gestureCoach.status.load(), 1500);
+    }
     void Input(unsigned& event, int64_t now) {
         if (event & Up) Volume(5);
         if (event & Down) Volume(-5);
@@ -243,6 +265,7 @@ class Pet {
         Alarms(event, now);
         if (ring_ >= 0) {
             localVoice.Poll(now, true, false);
+            Gestures(event, now);
             return;
         }
         if (event & (Setup | Offline | OpenWifi | GoOnline)) {
@@ -263,6 +286,13 @@ class Pet {
                 } else
                     Note("STORAGE ERROR");
             }
+        }
+        // A physical press exits motion teaching without opening the microphone.
+        // Ignore incidental pad contacts while PiP is being tilted by hand.
+        if (gestureCoach.Teaching()) {
+            if (event & Talk) gestureCoach.Request(GestureCoach::Cancel);
+            event &= ~(Talk | Hold | Tap | DoubleTap | Timer | WinkTap | Hug | SwipeRight |
+                       SwipeLeft | Contact | Cuddle);
         }
         MusicInput(event, now);
         const bool speak = (event & Talk) && localVoice.Enabled() && !wifi_.setup;
@@ -289,6 +319,7 @@ class Pet {
         } else if (!localVoice.Busy() &&
                    (capturing || previous != localVoice.status.load() || speak))
             Note(localVoice.status.load(), 1800);
+        Gestures(event, now);
         if (event & CyclePage) page_ = Page((int(page_) + 1) % 3);
         if (event & (Home | Hold)) page_ = Page::Pet;
         if (event & ClockPage) page_ = Page::Clock;
@@ -378,6 +409,9 @@ class Pet {
             frame_.Text(wifi_.password, 31);
             frame_.Text("192.168.4.1", 43);
             frame_.Text("RESET TO EXIT", 55);
+        } else if (gestureCoach.Teaching()) {
+            GesturePlay::Coach(frame_, now, gestureCoach.slot, gestureCoach.takes,
+                               gestureCoach.status.load());
         } else if (now < display_test_) {
             frame_.Rect(0, 0, 128, 64);
             frame_.Rect(1, 1, 126, 62, false);
@@ -394,6 +428,7 @@ class Pet {
             DrawPage(now);
         else {
             frame_.Face(pose, now);
+            play_.Draw(frame_, now);
             if (hug_until_ > now && pose.mood == Mood::Love && pose.phase == Phase::Pet)
                 frame_.Hug(now + 2600 - hug_until_);
             const char* label = nullptr;
@@ -416,7 +451,7 @@ class Pet {
             } else if (now < hint_until_)
                 label = hint_;
             else if (now - boot_ < 1800)
-                label = "PIP V2.0 ALPHA 2";
+                label = "PIP V2.0 ALPHA 3";
             else if (seconds) {
                 snprintf(remaining, sizeof(remaining), "%d:%02d", seconds / 60, seconds % 60);
                 label = remaining;
@@ -442,6 +477,8 @@ public:
         speaker.Init();
         if (!wifi_.Begin(usb_, held)) Note("WI-FI ERROR", 3000);
         localVoice.Init();
+        GestureModel learned;
+        if (LoadRecord("gestures3", learned)) gestureCoach.Init(learned);
         usb_.Start(!wifi_.Station(), wifi_.setup, card_);
         if (released) Button(1, 2000, Talk, Setup, StartStream);
         Button(10, 1500, Up, StartStream, CyclePage);
@@ -498,6 +535,7 @@ public:
                 } else if (direction_ && now < swipe_until_)
                     pose.glance = direction_ * int(750 - (swipe_until_ - now)) / 70;
             }
+            play_.PoseAt(pose, now);
             if (now >= lights_.alarm_until) timer_chime_ = false;
             int sound = usb_.cue.exchange(-1);
             if (ring_ < 0 && !usb_.streams.Running() && !card_.Busy() && phase == Phase::Pet &&

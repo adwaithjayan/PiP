@@ -1,5 +1,11 @@
 # PiP releases
 
+## v2.0.0-alpha.3 · Hardware testing
+
+- Teach Peekaboo, Dance and Kiss from three tilt examples each. Training and recognition run on the S3 using an 80-byte nearest-centroid model.
+- Add animated OLED training prompts, progress in USB Studio and controls to pause, cancel, resume or forget a gesture. The microphone stays independent.
+- Keep touch, shake and offline voice available. Recognized 1.5.0, Alpha 1 and Alpha 2 boards can update through Studio after saving a backup.
+
 ## v2.0.0-alpha.2 · Hardware testing
 
 - Scan both pads every 5 ms with immediate visual feedback. Remove the post-gesture lockout and the gap between strokes and holds. Add a wink for Touch B and directional swipes.

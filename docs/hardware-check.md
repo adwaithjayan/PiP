@@ -1,4 +1,4 @@
-# PiP 2.0 Alpha 2 · Hardware checklist
+# PiP 2.0 Alpha 3 · Hardware checklist
 
 Use the **2.0 installer** on the Waveshare ESP32-S3-Zero. Check the wiring with power disconnected and start with low speaker volume. Disconnect for unusual heat, smoke or repeated resets. Never post your flash backup, passwords, location or track URLs.
 
@@ -9,6 +9,16 @@ Use the **2.0 installer** on the Waveshare ESP32-S3-Zero. Check the wiring with 
 - [ ] In Studio, verify the saved pins and idle status. Make sure Wi-Fi stays off across a power cycle before saving a network.
 - [ ] Try tap, double tap, nap and wake, quick strokes and two-pad hugs if fitted. Shake twice 3 to 8 seconds apart, then stroke. Check the dizzy, grumpy and affectionate reactions.
 - [ ] Check pet sounds, speaker level, onboard LED and optional external LED. Try the OLED and LED checks in Diagnostics.
+
+## Motion gestures
+
+- [ ] If upgrading Alpha 2, verify the pin layout, network preference and any trained voice commands survived **Update PiP**.
+- [ ] In Diagnostics, verify the OLED and MPU6050 are detected. Stop music and finish voice training. Leave slack in the cable and hold the board by the edges.
+- [ ] In Pet & touch → Motion gestures, choose Teach for Peekaboo. When prompted, lean about 30° left, then return in one second. Repeat for three accepted examples. Check that the paws appear on the OLED.
+- [ ] Teach Dance with a right tilt and Kiss with a forward nod. Try each five times from the same starting pose. Record correct, missed and wrong reactions. Repeat a gesture within 18 seconds to check the extra animation.
+- [ ] Disconnect Studio and test with Wi-Fi disabled. Leave PiP on the desk, nudge it lightly and move it normally. Record any unintended reactions. A deliberate shake should still trigger the usual dizzy or grumpy face.
+- [ ] Pause and resume gestures. Cancel retraining with Action. Confirm the old movement still works after reset. Forget one reaction and check that the other two still work.
+- [ ] If no MPU6050 is fitted, skip gesture training. Confirm Studio explains the missing sensor and touch still works.
 
 ## Touch and voice
 

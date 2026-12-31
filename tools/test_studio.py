@@ -6,6 +6,8 @@ from playwright.sync_api import sync_playwright
 SITE = Path(__file__).resolve().parents[1] / "flasher" / "out" / "index.html"
 USB = """
 window.sent=[];
+window.imuReady=true;
+window.gestures={slot:-1,takes:0,mask:0,paused:false,status:'IDLE',match:-1};
 window.commands={mask:0,slot:-1,takes:0,busy:false,status:'IDLE'};
 window.features={onboard:true,streaming:false,};
 
@@ -33,9 +35,9 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         settings=d.profile;
       }
 
-      const data={result:d.cmd==='save'?'saved':'ok',schema:2,id:d.id,version:'2.0.0-alpha.2',
+      const data={result:d.cmd==='save'?'saved':'ok',schema:2,id:d.id,version:'2.0.0-alpha.3',
         device:'pip-s3-zero',profile:settings,config,
-        live:{sd:true,card:5,free:500,total:900,imu:true,oled:60,delta:117,external:true,strip:0x1000000,psram:90000,heap:100000}};
+        live:{sd:true,card:5,free:500,total:900,imu:window.imuReady,oled:60,delta:117,external:true,strip:0x1000000,psram:90000,heap:100000}};
         if(d.cmd==='sound')for(const k of ['gain','style','order','custom'])audio[k]=d[k];
         if(d.cmd==='play'&&d.revision===audio.revision)audio.index=d.index;
         if(d.cmd==='pause')audio.paused=!audio.paused;
@@ -57,7 +59,15 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         if(d.cmd==='cancelSnooze')schedule.snoozed=-1;
         if(d.cmd==='dismiss')schedule.ring=-1;
         data.alarms=schedule;
-        if (data.version==='2.0.0-alpha.2') {
+        if(data.version==='2.0.0-alpha.3'){
+          if(d.cmd==='motionTeach')Object.assign(gestures,{slot:d.slot,takes:0,status:'HOLD STILL'});
+          if(d.cmd==='motionCancel')Object.assign(gestures,{slot:-1,status:'CANCELLED',takes:0});
+          if(d.cmd==='motionForget')gestures.mask&=~(1<<d.slot);
+          if(d.cmd==='motionPause')gestures.paused=true;
+          if(d.cmd==='motionResume')gestures.paused=false;
+          data.gestures=gestures;
+        }
+        if (['2.0.0-alpha.2','2.0.0-alpha.3'].includes(data.version)) {
           if (d.cmd==='voiceTeach') Object.assign(commands,{slot:d.slot,takes:0,status:'PRESS ACTION'});
           if (d.cmd==='voiceCancel') Object.assign(commands,{slot:-1,status:'CANCELLED'});
           if (d.cmd==='voiceForget') commands.mask&=~(1<<d.slot);
@@ -93,13 +103,46 @@ def check(page):
 
 
     page.goto('https://pip.test/')
-    assert page.input_value('#version')=='v2.0.0-alpha.2'
+    assert page.input_value('#version')=='v2.0.0-alpha.3'
     assert page.locator('#version option').count()==1
     assert not page.locator('[data-id=assistant],[data-cmd=mic],[data-cmd=train],#streamVoice').count()
     assert page.is_disabled('#save')
     page.click('#configConnect')
     page.wait_for_selector('#dashboard')
     page.click('nav [data-id="petPage"]')
+    assert page.is_visible('#gestureTraining')
+    desktop=page.viewport_size
+    for width in (320,390,740):
+        page.set_viewport_size({'width':width,'height':880})
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.set_viewport_size(desktop)
+    page.evaluate("imuReady=false")
+    page.wait_for_function("document.querySelector('#motionState').textContent.includes('not detected')")
+    assert page.is_disabled('button[aria-label="Teach Dance"]')
+    page.evaluate("imuReady=true")
+    page.click('button[aria-label="Teach Dance"]')
+    page.wait_for_function("gestures.slot===1 && document.querySelector('#motionState').textContent.includes('Dance')")
+    assert page.is_disabled('button[aria-label="Teach Show clock"]')
+    page.evaluate("Object.assign(gestures,{takes:2,status:'TILT NOW'})")
+    page.wait_for_selector('#motionProgress i.accepted')
+    assert page.locator('#motionProgress i.accepted').count()==2
+    page.click('#cancelGesture')
+    page.wait_for_function("gestures.slot===-1")
+    page.click('button[aria-label="Teach Peekaboo"]')
+    page.wait_for_function("gestures.slot===0")
+    page.evaluate("Object.assign(gestures,{slot:-1,mask:1,takes:0,status:'SAVED'})")
+    page.click('#pauseGestures')
+    page.wait_for_function('gestures.paused')
+    assert page.is_disabled('button[aria-label="Teach Kiss"]')
+    page.click('#pauseGestures')
+    page.wait_for_function('!gestures.paused')
+    page.evaluate("Object.assign(gestures,{match:0,status:'MATCHED'})")
+    page.wait_for_function("document.querySelector('#motionState').textContent==='Recognized Peekaboo'")
+    page.click('button[aria-label="Forget Peekaboo"]')
+    page.wait_for_function('!gestures.mask')
+    assert page.evaluate("sent.filter(x=>x.cmd.startsWith('motion')).map(x=>x.cmd)")==['motionTeach','motionCancel','motionTeach','motionPause','motionResume','motionForget']
+    assert page.is_disabled('#save')
+    print('PASS gesture enrollment, progress, cancellation, recognition, pause, resume and forgetting')
     page.click('button[aria-label="Teach Show clock"]')
     page.wait_for_function("document.querySelector('#commandState').textContent.includes('PRESS ACTION')")
     page.click('#cancelTeach')

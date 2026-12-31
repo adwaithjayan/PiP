@@ -10,6 +10,7 @@
 #include "config.h"
 #include "media.h"
 #include "local_voice.h"
+#include "gesture_coach.h"
 #include "preferences.h"
 
 #include "streaming.h"
@@ -59,7 +60,7 @@ public:
         if (!usb_serial_jtag_is_driver_installed()) {
             usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
             cfg.rx_buffer_size = 2048;
-            cfg.tx_buffer_size = 4096;
+            cfg.tx_buffer_size = 4608;
             if (usb_serial_jtag_driver_install(&cfg) != ESP_OK) return;
         }
         usb_serial_jtag_vfs_use_driver();
@@ -79,7 +80,7 @@ private:
         if (!root) return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "2.0.0-alpha.2");
+        cJSON_AddStringToObject(root, "version", "2.0.0-alpha.3");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
@@ -111,6 +112,13 @@ private:
         cJSON_AddBoolToObject(voice, "busy", localVoice.Busy());
         cJSON_AddStringToObject(voice, "status",
                                 localVoice.ActiveMic() ? "SPEAK NOW" : localVoice.status.load());
+        auto gestures = cJSON_AddObjectToObject(root, "gestures");
+        cJSON_AddNumberToObject(gestures, "mask", gestureCoach.mask.load());
+        cJSON_AddNumberToObject(gestures, "slot", gestureCoach.slot.load());
+        cJSON_AddNumberToObject(gestures, "takes", gestureCoach.takes.load());
+        cJSON_AddNumberToObject(gestures, "match", gestureCoach.lastMatch.load());
+        cJSON_AddBoolToObject(gestures, "paused", gestureCoach.paused.load());
+        cJSON_AddStringToObject(gestures, "status", gestureCoach.status.load());
         auto live = cJSON_AddObjectToObject(root, "live");
         cJSON_AddNumberToObject(live, "oled", readings.oled.load());
         cJSON_AddBoolToObject(live, "imu", readings.imu.load());
@@ -135,7 +143,7 @@ private:
         start_ = -1;
         alarms.Report(root);
         streams.Report(root);
-        char line[4096] = "\n@PIP ";
+        char line[4608] = "\n@PIP ";
         if (cJSON_PrintPreallocated(root, line + 6, sizeof(line) - 8, false)) {
             size_t size = strlen(line);
             line[size++] = '\n';
@@ -188,12 +196,37 @@ private:
         auto field = cJSON_GetObjectItemCaseSensitive(root, "cmd");
         if (!cJSON_IsString(field)) return "bad request";
         std::string_view cmd = field->valuestring;
-        if (cmd == "read") return "ok";
+        if (cmd == "read") {
+            gestureCoach.Connected(esp_timer_get_time() / 1000);
+            return "ok";
+        }
         if (cmd == "save") return Save(root);
         auto number = [&](const char* key) {
             auto field = cJSON_GetObjectItemCaseSensitive(root, key);
             return Integer(field) ? field->valueint : -1;
         };
+        if (cmd == "motionTeach" || cmd == "motionForget" || cmd == "motionCancel" ||
+            cmd == "motionPause" || cmd == "motionResume") {
+            int action = GestureCoach::Cancel;
+            if (cmd == "motionTeach" || cmd == "motionForget") {
+                int index = number("slot");
+                if (index < 0 || index >= GestureModel::Classes) return "invalid gesture slot";
+                if (cmd == "motionTeach") {
+                    if (!readings.imu || !readings.oled) return "connect the MPU6050 and OLED";
+                    if (hotspot_ || changed_ || readings.audioBusy || localVoice.slot >= 0 ||
+                        localVoice.Busy() || gestureCoach.paused)
+                        return "finish setup and stop audio or training first";
+                }
+                action =
+                    (cmd == "motionTeach" ? GestureCoach::Teach : GestureCoach::Forget) + index;
+            } else if (cmd == "motionPause")
+                action = GestureCoach::Pause;
+            else if (cmd == "motionResume")
+                action = GestureCoach::Resume;
+            gestureCoach.Connected(esp_timer_get_time() / 1000);
+            return gestureCoach.Request(action) ? "ok" : "finish the current gesture first";
+        }
+        if (cmd == "voiceTeach" && gestureCoach.Teaching()) return "finish motion training first";
         if (cmd == "voiceCancel") return localVoice.Request(8) ? "ok" : "wait for PiP";
         if (cmd == "voiceTeach" || cmd == "voiceForget") {
             int index = number("slot");

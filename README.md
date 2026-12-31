@@ -2,20 +2,20 @@
 
 # PiP 2.0 · Wi-Fi desk pet
 
-**2.0.0-alpha.2 · Hardware testing in progress**
-PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. The S3 runs the entire pet. Optional voice commands use short sound patterns on the device. No cloud AI or assistant account is involved. The speaker plays music, alarm sounds and local pet chirps.
+**2.0.0-alpha.3 · Hardware testing in progress**
+PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. Teach PiP three movements using its optional MPU6050. The S3 learns and recognizes your gestures locally. Optional voice commands use short sound patterns on the device. No cloud AI or assistant account is involved. The speaker plays music, alarm sounds and local pet chirps.
 
 The `main` branch develops PiP 2 for the **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. The [finished v1.5 source](https://github.com/adwaithjayan/PiP/tree/release/v1.5) stays at the original v1.5.0 commit. [PiP 1.5 Stable](https://github.com/adwaithjayan/PiP/releases/tag/v1.5.0) is the final XiaoZhi version.
 
-[Open 2.0 Alpha 2 in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.2) · [Alpha 1 without microphone input](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
+[Open 2.0 Alpha 3 in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.3) · [Alpha 1 without microphone input](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
 
 [Hardware checklist](docs/hardware-check.md) · [Wiring](#default-wiring) · [Build instructions](#build-and-test)
 
 ## Install this alpha
 
-1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.2**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.2/PiP-2.0.0-alpha.2-Kit.zip) and open it in the same browser. The kit includes the firmware.
-2. Use a USB data cable. Select **Connect to flash → Save backup**. Keep the 4 MB backup private. It can contain credentials, old account data and trained sound patterns.
-3. For a recognized 1.5.0 or Alpha 1 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
+1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.3**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.3/PiP-2.0.0-alpha.3-Kit.zip) and open it in the same browser. The kit includes the firmware.
+2. Use a USB data cable. Select **Connect to flash → Save backup**. Keep the 4 MB backup private. It can contain credentials, old account data and trained patterns.
+3. For a recognized 1.5.0, Alpha 1 or Alpha 2 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
 4. After verification, press RESET. A fresh v2 install starts with Wi-Fi off. An update keeps your existing v2 network preference. Choose **Connect device** in Studio to edit settings. The website detects a running 1.5 or 2.0 device and opens the matching editor. Disconnect USB in Studio before switching versions.
 5. For manual recovery, hold BOOT, tap RESET, then release BOOT. The merged BIN starts at **0x0** and overwrites settings. Keep it separate from your private backup.
 
@@ -41,6 +41,31 @@ The former Talk button is now **Action**. Touch is sampled every 5 ms with 10 ms
 | Hold Action for two seconds and release while idle | Restart into temporary phone setup |
 | Hold Action during reset | Disable Wi-Fi persistently |
 
+## Teach motion gestures
+
+Alpha 3 adds optional TinyML gesture recognition. Normal shake, tilt and touch work before training. Training needs the MPU6050, the OLED and a USB connection to Studio. Recognition works without Studio, Wi-Fi or a microphone.
+
+1. Stop music and finish any voice training. Check that **Diagnostics** detects the MPU6050 and OLED. Hold PiP in its usual position with slack in the USB cable.
+2. Open **Connect device → Pet & touch → Motion gestures**. Choose **Teach** next to a reaction.
+3. Hold PiP still. At **TILT NOW**, tilt about 30° and return to the starting angle in about a second. Keep it still until PiP prompts you again. Repeat until PiP accepts three examples and plays the reaction.
+4. Try the gesture again while PiP is idle. Train other reactions with different directions. Repeat a recognized gesture within 18 seconds for an extra flourish.
+
+| Reaction | Suggested movement | What appears |
+| --- | --- | --- |
+| Peekaboo | Lean left and return | Paws cover the eyes, then PiP peeks out |
+| Dance | Lean right and return | A swaying grin with bouncing musical notes |
+| Kiss | Nod forward and return | A floating heart and sparkles |
+
+The directions are suggestions. Train each reaction with a distinct tilt of your choice. A twist around the vertical axis gives little accelerometer signal. If PiP says **TOO SIMILAR**, try a different direction. If it says **REPEAT FIRST MOVE**, repeat the first example or cancel and start over.
+
+**Pause gestures** keeps the model. **Forget** removes a reaction from the active model. Cancel with **Action** or **Cancel training** to keep the previous model. Disconnecting Studio for five seconds, losing the sensor or going 90 seconds without an accepted example cancels unfinished training. A power cycle preserves trained gestures and the pause setting.
+
+### How it learns
+
+PiP samples the three accelerometer axes about 20 times per second. It subtracts the resting position, rescales the motion to eight time steps and represents it with 24 signed bytes. A nearest-centroid classifier learns an average pattern and acceptance radius per reaction. It skips movements that are too brief, too far from a learned pattern or ambiguous. It can still miss a motion or react to handling. Recognition only triggers pet expressions and their sounds.
+
+The complete [model](firmware/gesture_model.h) uses 80 bytes of saved data. The raw motion window and unfinished examples remain in RAM. Studio reads progress, recognition results, sensor status and the existing motion level. It receives no motion traces or model weights. The [tests](firmware/tests/gestures_test.cpp) use simulated sensor traces. Real-world accuracy is unmeasured.
+
 ## Offline voice commands
 
 Voice is optional and inactive on a fresh install. Use a momentary Action button and an INMP441 microphone. Check the power and pins in [Default wiring](#default-wiring). No computer or internet is needed for recognition.
@@ -56,7 +81,7 @@ Voice is optional and inactive on a fresh install. Use a momentary Action button
 | Weather | “Weather today” | Opens the weather screen. Current data needs Wi-Fi and enabled weather. |
 | Timer | “Five minute timer” | Starts five minutes if no countdown is running. |
 
-The S3 listens for a single 2.1-second sample after the button press and a short microphone warm-up. It compares the sound pattern with three examples per command using dynamic time warping. Two examples must match and ambiguous results are rejected. Recognition can miss phrases or mistake similar sounds. PiP does not transcribe speech, answer open questions or listen for a wake word. A TinyML motion model is outside this release.
+The S3 listens for a single 2.1-second sample after the button press and a short microphone warm-up. It compares the sound pattern with three examples per command using dynamic time warping. Two examples must match and ambiguous results are rejected. Recognition can miss phrases or mistake similar sounds. PiP does not transcribe speech, answer open questions or listen for a wake word.
 
 Use **Hardware → Microphone gain** if the signal clips or is very quiet. Save and restart before retraining. Keep the sound inlet clear and use a consistent distance. Use **Forget** on each saved command to restore the default Action gesture. This removes it from active storage. Keep flash backups private because they can contain patterns and older data. Choose Alpha 1 for a build with no microphone driver.
 
@@ -171,6 +196,9 @@ To build the public multi-version site, use a Git checkout that includes the ori
 npm --prefix flasher run site
 python3 tools/sync_releases.py
 python3 tools/test_site.py
+python3 tools/test_installer.py flasher/out/site/downloads/v1.5.0/Pip-S3-Zero.bin \
+  flasher/out/site/downloads/v2.0.0-alpha.1/Pip-S3-Zero.bin \
+  flasher/out/site/downloads/v2.0.0-alpha.2/Pip-S3-Zero.bin
 ```
 
 The hosted build in `flasher/out/site/` uses the archived 1.5 editor and the current 2.0 editor. Downloads are verified copies of GitHub release attachments. The offline installer contains just the build being tested.
