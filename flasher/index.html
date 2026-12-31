@@ -120,11 +120,27 @@
 <section><h2>Affection gestures</h2><label class="check"><input id="second" type="checkbox">Use two TTP223 pads for swipes</label>
 <section><h2>Pet name</h2><label>Nickname on the clock<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label></section><p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. Touch both together for a hug. In Alpha 2 and later, a solo tap on B gives a wink. If A feels slow, check Diagnostics for pad readings and disable the second pad when using just one.</p>
 <div class="fields" data-v2><label>Minimum stroke (ms)<input type="number" id="stroke"></label><label>Swipe window (ms)<input type="number" id="swipe"></label></div></section>
+<section id="rhythmTraining" data-rhythms>
+<div class="row"><h2>Touch rhythms</h2><span class="badge">TinyML · On device</span></div>
+<p>Try three taps on A about a second apart for a giggle, or stroke A twice for a nuzzle. With an MPU6050, gently tilt PiP while stroking A for a sleepy yawn.</p>
+<div class="actions"><button type="button" id="autoTouch" disabled>Automatic reactions</button></div>
+<p>Teach a reaction your own two-touch rhythm. One pad is enough. The suggestions below work on A. To use B too, enable both pads first.</p>
+<div class="motionPanel">
+<div><strong id="rhythmState" role="status">Connect PiP by USB</strong><p id="rhythmTip">Use Alpha 4 with a TTP223 and OLED.</p></div>
+<div id="rhythmProgress" role="progressbar" aria-label="Accepted rhythms" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" hidden><i></i><i></i><i></i></div>
+</div>
+<div id="rhythmRows"></div>
+<div class="actions"><button type="button" id="cancelRhythm" hidden>Cancel training</button><button type="button" id="pauseRhythms" hidden>Pause rhythms</button></div>
+<details><summary>How to teach a rhythm</summary>
+<p>Stop playback and choose Teach. At <b>TOUCH TWICE</b>, touch and release twice with a short pause between touches. Try a quick tap (0.15 s) and a longer stroke (0.7 s) with a 0.2 s pause. Watch the two circles fill on the OLED. Wait for each new prompt until three examples are accepted.</p>
+<p>Use the same pad order each time. Keep PiP steady, or include a gentle tilt each time if an MPU6050 is connected. After training, repeat the rhythm and leave a second of quiet. A matching rhythm takes priority over automatic reactions.</p>
+<p>Action cancels a lesson. Only the learned model is saved on PiP. Pause rhythms to keep the model or use Forget to remove one rhythm. The automatic reactions button works independently. All these changes take effect immediately.</p></details>
+</section>
 <section id="gestureTraining" data-gestures>
 <div class="row"><h2>Motion gestures</h2><span class="badge">TinyML · On device</span></div>
 <p>Choose a reaction to teach. PiP learns your movement from three examples using the MPU6050. No microphone or Wi-Fi needed.</p>
 <div class="motionPanel">
-<div><strong id="motionState" role="status">Connect PiP by USB</strong><p id="motionTip">Use Alpha 3 with an MPU6050 and OLED.</p></div>
+<div><strong id="motionState" role="status">Connect PiP by USB</strong><p id="motionTip">Use Alpha 3 or later with an MPU6050 and OLED.</p></div>
 <div id="motionProgress" role="progressbar" aria-label="Accepted movements" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" hidden><i></i><i></i><i></i></div>
 </div>
 <div id="motionRows"></div>
@@ -293,7 +309,7 @@
 </div>
 </article>
 __GUIDE__
-<footer><span>PiP Studio · v2.0.0-alpha.3</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v2.0.0-alpha.4</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

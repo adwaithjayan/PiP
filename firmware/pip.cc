@@ -7,6 +7,7 @@
 #include "pixels.h"
 #include "scenes.h"
 #include "gesture_play.h"
+#include "touch_play.h"
 
 namespace pip {
 static int64_t Millis() {
@@ -16,13 +17,21 @@ class Pet {
     Usb usb_;
     Network wifi_;
     TouchPads pads_;
+    TouchHistory touchHistory_;
+    TouchBurst burst_;
+    Affection affection_;
+    TouchPlay touchPlay_;
+    TouchMood pendingMood_ = TouchMood::None;
     esp_timer_handle_t pad_timer_ = nullptr;
     int64_t contact_until_ = 0, swipe_until_ = 0;
     int direction_ = 0;
     void SamplePads() {
         const bool two = Config()[Options::TwoPads];
-        auto events = pads_.Step(Millis(), gpio_get_level(Pin(12)), two && gpio_get_level(Pin(18)),
-                                 Active().stroke, Active().swipe, two);
+        const auto now = Millis();
+        auto events = pads_.Step(now, gpio_get_level(Pin(12)), two && gpio_get_level(Pin(18)),
+                                 Active().stroke, Active().swipe, two,
+                                 rhythmCoach.Teaching() || gestureCoach.Teaching());
+        touchHistory_.Sample(now, pads_.State());
         if (auto state = pads_.State()) readings.touch.fetch_or(state);
         if (events) usb_.actions.fetch_or(events);
     }
@@ -238,23 +247,64 @@ class Pet {
     }
     void Gestures(unsigned& event, int64_t now) {
         const bool blocked = ring_ >= 0 || wifi_.setup || localVoice.Busy() ||
-                             localVoice.slot >= 0 || card_.Busy() || usb_.streams.Running() ||
+                             localVoice.slot >= 0 || card_.Playing() || usb_.streams.Running() ||
                              now < lights_.alarm_until || now < snooze_until_ ||
                              now < display_test_ || !bus_.Oled();
-        if (event || ring_ >= 0 || card_.Playing() || usb_.streams.Running() || localVoice.Busy() ||
-            gestureCoach.Teaching())
+        const bool motionLesson = gestureCoach.Teaching(), lesson = rhythmCoach.Teaching();
+        if (event || blocked || motionLesson || lesson) {
             play_.Stop();
-        const bool training = gestureCoach.Teaching();
-        int result =
-            gestureCoach.Step(now, bus_.Sample(), bus_.Imu(), blocked, event & Shake,
-                              [](const GestureModel& m) { return SaveRecord("gestures3", m); });
-        if (training || gestureCoach.Teaching()) event &= ~Shake;
-        if (result >= 0 && !blocked && !event) {
-            play_.Start(now, result);
+            touchPlay_.Stop();
+        }
+        // Treat short pet chirps as part of a touch sequence, not music playback.
+        const bool reserved =
+            blocked || (event & (Timer | Hold | TestSpeaker | Talk | Music | CyclePage | ClockPage |
+                                 WeatherPage | Home | StartStream));
+        if (reserved || motionLesson || lesson || !automaticTouch) affection_ = {};
+        auto reaction = reserved || motionLesson || lesson || !automaticTouch
+                            ? TouchMood::None
+                            : affection_.Step(now, event, burst_);
+        int touch =
+            rhythmCoach.Step(now, burst_, true, reserved || motionLesson, event & Shake,
+                             [](const GestureModel& m) { return SaveRecord("rhythms4", m); });
+        const bool touching = burst_.down || burst_.count;
+        int motion = gestureCoach.Step(
+            now, bus_.Sample(), bus_.Imu(),
+            blocked || card_.Busy() || lesson || rhythmCoach.Teaching() ||
+                (touching && !motionLesson),
+            event & Shake, [](const GestureModel& m) { return SaveRecord("gestures3", m); });
+        if (motionLesson || lesson || gestureCoach.Teaching() || rhythmCoach.Teaching())
+            event &= ~Shake;
+        // Give a possible learned rhythm first choice of animation. The normal
+        // feedback for individual contacts still plays at its usual speed.
+        if (reserved || lesson || motionLesson || !automaticTouch || burst_.count != 2 ||
+            burst_.invalid || burst_.down)
+            pendingMood_ = TouchMood::None;
+        else if (!burst_.complete && rhythmCoach.mask && !rhythmCoach.paused &&
+                 reaction != TouchMood::None) {
+            pendingMood_ = reaction;
+            reaction = TouchMood::None;
+        } else if (burst_.complete && pendingMood_ != TouchMood::None) {
+            reaction = pendingMood_;
+            pendingMood_ = TouchMood::None;
+        }
+        if (touch >= 0 && !reserved) reaction = static_cast<TouchMood>(touch);
+        if (reaction != TouchMood::None && !blocked && !rhythmCoach.Teaching() &&
+            !gestureCoach.Teaching()) {
+            play_.Stop();
+            touchPlay_.Start(now, reaction);
             event |= Cuddle;
             hint_until_ = 0;
-        } else if (training && !gestureCoach.Teaching() && result < 0 && !blocked)
-            Note(gestureCoach.status.load(), 1500);
+        } else if (motion >= 0 && !blocked && !event) {
+            touchPlay_.Stop();
+            play_.Start(now, motion);
+            event |= Cuddle;
+            hint_until_ = 0;
+        } else if (!blocked) {
+            if (motionLesson && !gestureCoach.Teaching() && motion < 0)
+                Note(gestureCoach.status.load(), 1500);
+            if (lesson && !rhythmCoach.Teaching() && touch < 0)
+                Note(rhythmCoach.status.load(), 1500);
+        }
     }
     void Input(unsigned& event, int64_t now) {
         if (event & Up) Volume(5);
@@ -287,10 +337,14 @@ class Pet {
                     Note("STORAGE ERROR");
             }
         }
-        // A physical press exits motion teaching without opening the microphone.
-        // Ignore incidental pad contacts while PiP is being tilted by hand.
-        if (gestureCoach.Teaching()) {
-            if (event & Talk) gestureCoach.Request(GestureCoach::Cancel);
+        // During a lesson the pads provide examples, not timer or nap commands.
+        if (gestureCoach.Teaching() || rhythmCoach.Teaching()) {
+            if (event & Talk) {
+                if (rhythmCoach.Teaching())
+                    rhythmCoach.Request(RhythmCoach::Cancel);
+                else
+                    gestureCoach.Request(GestureCoach::Cancel);
+            }
             event &= ~(Talk | Hold | Tap | DoubleTap | Timer | WinkTap | Hug | SwipeRight |
                        SwipeLeft | Contact | Cuddle);
         }
@@ -409,6 +463,9 @@ class Pet {
             frame_.Text(wifi_.password, 31);
             frame_.Text("192.168.4.1", 43);
             frame_.Text("RESET TO EXIT", 55);
+        } else if (rhythmCoach.Teaching()) {
+            TouchPlay::Guide(frame_, now, rhythmCoach.slot, rhythmCoach.takes,
+                             rhythmCoach.status.load(), burst_);
         } else if (gestureCoach.Teaching()) {
             GesturePlay::Coach(frame_, now, gestureCoach.slot, gestureCoach.takes,
                                gestureCoach.status.load());
@@ -429,6 +486,7 @@ class Pet {
         else {
             frame_.Face(pose, now);
             play_.Draw(frame_, now);
+            touchPlay_.Draw(frame_, now);
             if (hug_until_ > now && pose.mood == Mood::Love && pose.phase == Phase::Pet)
                 frame_.Hug(now + 2600 - hug_until_);
             const char* label = nullptr;
@@ -451,7 +509,7 @@ class Pet {
             } else if (now < hint_until_)
                 label = hint_;
             else if (now - boot_ < 1800)
-                label = "PIP V2.0 ALPHA 3";
+                label = "PIP V2.0 ALPHA 4";
             else if (seconds) {
                 snprintf(remaining, sizeof(remaining), "%d:%02d", seconds / 60, seconds % 60);
                 label = remaining;
@@ -477,6 +535,9 @@ public:
         speaker.Init();
         if (!wifi_.Begin(usb_, held)) Note("WI-FI ERROR", 3000);
         localVoice.Init();
+        automaticTouch = GetSetting("autoTouch", 1) != 0;
+        GestureModel rhythms;
+        if (LoadRecord("rhythms4", rhythms)) rhythmCoach.Init(rhythms);
         GestureModel learned;
         if (LoadRecord("gestures3", learned)) gestureCoach.Init(learned);
         usb_.Start(!wifi_.Station(), wifi_.setup, card_);
@@ -517,6 +578,8 @@ public:
             if (!pad_timer_) SamplePads();
             auto event = usb_.actions.exchange(0);
             if (bus_.Shaken(now)) event |= Shake;
+            now = Millis();
+            burst_ = touchHistory_.Read(now, bus_.Sample(), bus_.Imu(), Active().swipe);
             Input(event, now);
             Phase phase = localVoice.Busy() ? Phase::Listening : Phase::Pet;
             if ((card_.Playing() && !card_.paused) ||
@@ -536,6 +599,7 @@ public:
                     pose.glance = direction_ * int(750 - (swipe_until_ - now)) / 70;
             }
             play_.PoseAt(pose, now);
+            touchPlay_.PoseAt(pose, now);
             if (now >= lights_.alarm_until) timer_chime_ = false;
             int sound = usb_.cue.exchange(-1);
             if (ring_ < 0 && !usb_.streams.Running() && !card_.Busy() && phase == Phase::Pet &&

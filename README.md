@@ -2,20 +2,20 @@
 
 # PiP 2.0 · Wi-Fi desk pet
 
-**2.0.0-alpha.3 · Hardware testing in progress**
-PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. Teach PiP three movements using its optional MPU6050. The S3 learns and recognizes your gestures locally. Optional voice commands use short sound patterns on the device. No cloud AI or assistant account is involved. The speaker plays music, alarm sounds and local pet chirps.
+**2.0.0-alpha.4 · Hardware testing in progress**
+PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. Teach PiP three touch rhythms with one or two TTP223 pads. Add an optional MPU6050 for tilt and three more motion gestures. The S3 learns and recognizes your gestures locally. Optional voice commands use short sound patterns on the device. No cloud AI or assistant account is involved. The speaker plays music, alarm sounds and local pet chirps.
 
 The `main` branch develops PiP 2 for the **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. The [finished v1.5 source](https://github.com/adwaithjayan/PiP/tree/release/v1.5) stays at the original v1.5.0 commit. [PiP 1.5 Stable](https://github.com/adwaithjayan/PiP/releases/tag/v1.5.0) is the final XiaoZhi version.
 
-[Open 2.0 Alpha 3 in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.3) · [Alpha 1 without microphone input](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
+[Open 2.0 Alpha 4 in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.4) · [Alpha 1 without microphone input](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
 
 [Hardware checklist](docs/hardware-check.md) · [Wiring](#default-wiring) · [Build instructions](#build-and-test)
 
 ## Install this alpha
 
-1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.3**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.3/PiP-2.0.0-alpha.3-Kit.zip) and open it in the same browser. The kit includes the firmware.
+1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.4**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.4/PiP-2.0.0-alpha.4-Kit.zip) and open it in the same browser. The kit includes the firmware.
 2. Use a USB data cable. Select **Connect to flash → Save backup**. Keep the 4 MB backup private. It can contain credentials, old account data and trained patterns.
-3. For a recognized 1.5.0, Alpha 1 or Alpha 2 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
+3. For a recognized 1.5.0, Alpha 1, Alpha 2 or Alpha 3 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings, learned voice and motion patterns and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
 4. After verification, press RESET. A fresh v2 install starts with Wi-Fi off. An update keeps your existing v2 network preference. Choose **Connect device** in Studio to edit settings. The website detects a running 1.5 or 2.0 device and opens the matching editor. Disconnect USB in Studio before switching versions.
 5. For manual recovery, hold BOOT, tap RESET, then release BOOT. The merged BIN starts at **0x0** and overwrites settings. Keep it separate from your private backup.
 
@@ -41,9 +41,32 @@ The former Talk button is now **Action**. Touch is sampled every 5 ms with 10 ms
 | Hold Action for two seconds and release while idle | Restart into temporary phone setup |
 | Hold Action during reset | Disable Wi-Fi persistently |
 
+## Touch rhythms
+
+Alpha 4 has three new reactions. With the default settings, try these while PiP is idle. A stroke means touching A for about half a second and releasing. TTP223 pads detect contact and release. They cannot measure pressure.
+
+| Reaction | Automatic trigger | Suggested rhythm to teach |
+| --- | --- | --- |
+| Giggle | Tap A three times about a second apart. Three rapid taps still control the timer. | Quick tap, then a longer stroke |
+| Nuzzle | Stroke A twice within seven seconds, or stroke it within ten seconds after a shake | Longer stroke, then a quick tap |
+| Drowse | Gently tilt PiP while stroking A with an MPU6050 connected | Two longer strokes |
+
+Drowse plays a yawn and a sleepy face for a few seconds. A long press still toggles sleep. The automatic reactions use recent touch and motion events and are on by default. You can switch them off and keep your learned rhythms.
+
+### Teach a rhythm
+
+1. With music stopped, open **Connect device → Pet & touch → Touch rhythms** over USB. Choose **Teach** beside a reaction. All three can be taught with a single TTP223 and an OLED. You can also enable Touch B and use a different pad for each beat.
+2. At **TOUCH TWICE**, touch and fully release twice. Try a 0.15 second tap and a 0.7 second stroke with a 0.2 second gap. Keep each touch between 45 and 1000 ms and the gap between 50 and 520 ms. Overlapping contacts, triples and long holds are rejected.
+3. Watch the two circles fill on the OLED. Wait for the next **TOUCH TWICE** prompt. Use the same timing and pad order until all three dots fill. Keep the board steady, or include the same gentle tilt every time if you have an MPU6050.
+4. Once saved, disconnect Studio and try the rhythm again. Leave a second of quiet after the pair. PiP responds immediately to ordinary touches, then checks for a learned rhythm. A match takes priority over the automatic reaction for the pair.
+
+**Automatic reactions** and **Pause rhythms** work independently and take effect immediately. Use **Forget** to remove one rhythm. **Action** cancels a lesson. Disconnecting Studio for five seconds or waiting 90 seconds without an accepted example discards unfinished training. Your previous model stays active after cancellation.
+
+The [touch classifier](firmware/touch_patterns.h) learns timing, pad order and optional tilt on the ESP32-S3 using the same nearest-centroid algorithm as motion gestures. Only the 80-byte touch model is saved, separately from motion and voice. Raw timing examples stay in RAM. USB Studio displays status, progress and live pad indicators. Recognition needs no computer, microphone or Wi-Fi. [Simulated tests](firmware/tests/rhythms_test.cpp) check timing variations and rejection cases. Test your sensor and enclosure before judging accuracy.
+
 ## Teach motion gestures
 
-Alpha 3 adds optional TinyML gesture recognition. Normal shake, tilt and touch work before training. Training needs the MPU6050, the OLED and a USB connection to Studio. Recognition works without Studio, Wi-Fi or a microphone.
+Alpha 3 and later support optional TinyML motion recognition. Normal shake, tilt and touch work before training. Training needs the MPU6050, the OLED and a USB connection to Studio. Recognition works without Studio, Wi-Fi or a microphone.
 
 1. Stop music and finish any voice training. Check that **Diagnostics** detects the MPU6050 and OLED. Hold PiP in its usual position with slack in the USB cable.
 2. Open **Connect device → Pet & touch → Motion gestures**. Choose **Teach** next to a reaction.
@@ -198,7 +221,8 @@ python3 tools/sync_releases.py
 python3 tools/test_site.py
 python3 tools/test_installer.py flasher/out/site/downloads/v1.5.0/Pip-S3-Zero.bin \
   flasher/out/site/downloads/v2.0.0-alpha.1/Pip-S3-Zero.bin \
-  flasher/out/site/downloads/v2.0.0-alpha.2/Pip-S3-Zero.bin
+  flasher/out/site/downloads/v2.0.0-alpha.2/Pip-S3-Zero.bin \
+  flasher/out/site/downloads/v2.0.0-alpha.3/Pip-S3-Zero.bin
 ```
 
 The hosted build in `flasher/out/site/` uses the archived 1.5 editor and the current 2.0 editor. Downloads are verified copies of GitHub release attachments. The offline installer contains just the build being tested.

@@ -15,7 +15,7 @@ if(hosted){
   const bin=readFileSync(process.env.PIP_IMAGE || '../.build/s3/merged-binary.bin');
   if (bin.length>0x300000 || bin.length<=0x10040 || bin[0]!==0xe9 || bin[12]!==9 ||
       bin[0x10000]!==0xe9 || bin[0x1000c]!==9 || !bin.includes('pip-s3-zero') ||
-      !bin.includes('PIP V2.0 ALPHA 3') || !bin.includes(version+'\0')) throw Error('Expected a merged PiP 2 S3-Zero image at offset 0.');
+      !bin.includes('PIP V2.0 ALPHA 4') || !bin.includes(version+'\0')) throw Error('Expected a merged PiP 2 S3-Zero image at offset 0.');
   const sha256=createHash('sha256').update(bin).digest('hex');
   tags=[{tag:'v'+version,label:'v'+version,sha256}];
   binary=bin.toString('base64');

@@ -15,7 +15,7 @@ OUT = FLASHER / 'out' / 'site'
 INDEX = (OUT / 'index.html').read_text()
 CATALOG = json.loads((OUT / 'releases.json').read_text())
 HASH = {r['tag']: r['sha256'] for r in CATALOG}
-PET, VOICE, ORIGINAL_PET, STABLE, RGB, FIRST = HASH
+PET, MOTION, VOICE, ORIGINAL_PET, STABLE, RGB, FIRST = HASH
 BASE = 'https://pip.test/PiP/'
 
 
@@ -37,7 +37,7 @@ def picker(page):
     page.goto(BASE)
     assert page.input_value('#version') == PET
     assert page.locator('#version option').count() == len(HASH)
-    for tag in [STABLE, RGB, FIRST, ORIGINAL_PET, VOICE, PET, STABLE, PET]:
+    for tag in [STABLE, RGB, FIRST, ORIGINAL_PET, VOICE, MOTION, PET, STABLE, PET]:
         page.select_option('#version', tag)
         assert page.input_value('#version') == tag
         assert page.text_content('#checksum') == HASH[tag]
@@ -45,7 +45,8 @@ def picker(page):
         assert page.get_attribute('#notes','href').endswith('/tag/'+tag)
         assert page.locator('[data-id="assistant"]').count() == int(not tag.startswith("v2."))
         if tag.startswith('v2.'):
-            assert page.eval_on_selector('#gestureTraining','el=>el.hidden')==(tag!=PET)
+            assert page.eval_on_selector('#gestureTraining','el=>el.hidden')==(tag not in (MOTION,PET))
+            assert page.eval_on_selector('#rhythmTraining','el=>el.hidden')==(tag!=PET)
             assert page.eval_on_selector('#localCommands','el=>el.hidden')==(tag==ORIGINAL_PET)
         assert page.locator('.releaseRow [aria-pressed="true"]').count() == 1
     for arg, tag in [('v1.0',RGB), ('v1.1',RGB), ('v0.5',FIRST), ('v1.5.0-beta.4',STABLE),
@@ -53,7 +54,7 @@ def picker(page):
         page.goto(BASE+'?version='+arg)
         assert page.input_value('#version') == tag
     page.click('.releaseRow button[data-tag="'+PET+'"]')
-    assert page.input_value('#version')==PET and page.inner_text('#channel')=='Alpha 3'
+    assert page.input_value('#version')==PET and page.inner_text('#channel')=='Alpha 4'
     for width in [320,390,1280]:
         page.set_viewport_size(dict(width=width,height=880))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -68,7 +69,7 @@ def picker(page):
 
 def settings(page):
     # A fresh stream pair is created each time Studio reopens the same USB object.
-    mock=USB.replace("version:'2.0.0-alpha.3'","version:window.deviceVersion")
+    mock=USB.replace("version:'2.0.0-alpha.4'","version:window.deviceVersion")
     mock=mock.replace("Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{","function mockDevice(){")
     mock=mock.split('}}});')[0]+"""}
     window.asks=0;
@@ -85,7 +86,7 @@ def settings(page):
         data.stream=window.deviceVersion.startsWith("1.")?{...musicState,voice:0}:musicState;
     '''))
 
-    for initial, detected in [(STABLE,PET),(PET,STABLE),(PET,ORIGINAL_PET),(PET,VOICE),(VOICE,PET)]:
+    for initial, detected in [(STABLE,PET),(PET,STABLE),(PET,ORIGINAL_PET),(PET,VOICE),(PET,MOTION),(VOICE,PET)]:
         page.goto(BASE+'?version='+initial)
         page.evaluate('v=>window.deviceVersion=v',detected[1:])
         page.click('#configConnect')
@@ -95,7 +96,8 @@ def settings(page):
         if detected!=STABLE:
             assert page.eval_on_selector('#localCommands','el=>el.hidden')==(detected==ORIGINAL_PET)
         if detected!=STABLE:
-            assert page.eval_on_selector('#gestureTraining','el=>el.hidden')==(detected!=PET)
+            assert page.eval_on_selector('#gestureTraining','el=>el.hidden')==(detected not in (MOTION,PET))
+            assert page.eval_on_selector('#rhythmTraining','el=>el.hidden')==(detected!=PET)
         assert page.evaluate('asks===1 && sent.every(x=>["read","list"].includes(x.cmd))')
         assert page.locator('[data-id="assistant"]').count()==int(detected==STABLE)
         page.click('#configDisconnect')
@@ -133,7 +135,7 @@ def installation(page):
     html=INDEX.rsplit('<script>',1)[0]+'<script>'+stub+entry+'</script></body></html>'
     page.route(BASE,lambda route:route.fulfill(body=html,content_type='text/html'))
     page.goto(BASE)
-    for tag in [STABLE,RGB,FIRST,ORIGINAL_PET,VOICE,PET]:
+    for tag in [STABLE,RGB,FIRST,ORIGINAL_PET,VOICE,MOTION,PET]:
         page.select_option('#version',tag)
         page.click('#connect')
         page.wait_for_selector('#info.good')

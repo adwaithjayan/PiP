@@ -502,84 +502,97 @@ function commandState(data){
   for(const [index,{tag,teach,forget}] of commandRows.entries()){
     const trained=Boolean(v?.mask & (1<<index));
     tag.textContent=trained?'Saved':'Empty';
-    teach.disabled=!v||data.gestures?.slot>=0||data.pending||data.hotspot||data.live?.busy||v.busy||v.slot>=0;
+    teach.disabled=!v||data.gestures?.slot>=0||data.rhythms?.slot>=0||data.pending||data.hotspot||data.live?.busy||v.busy||v.slot>=0;
     forget.disabled=!trained||v.busy||v.slot>=0;
   }
   $('cancelTeach').hidden=!v||(!v.busy&&v.slot<0);
   $('commandState').textContent=!v?'Connect Alpha 2 or later by USB to teach PiP.':
     (v.slot>=0?commandNames[v.slot]+' · '+v.takes+'/3 accepted · ':'')+v.status;
 }
-const motionNames=['Peekaboo','Dance','Kiss'];
-const motionSuggestions=['Tilt left and return','Tilt right and return','Nod forward and return'];
-const motionRows=motionNames.map((name,slot)=>{
-  const row=document.createElement('div');
-  row.className='releaseRow';
-  row.innerHTML='<b></b><div><h3></h3><p></p></div><div class="actions"><button type="button">Teach</button><button type="button">Forget</button></div>';
-  row.querySelector('h3').textContent=name;
-  row.querySelector('p').textContent='Try a new direction';
-  const [teach,forget]=row.querySelectorAll('button');
-  teach.setAttribute('aria-label','Teach '+name);
-  forget.setAttribute('aria-label','Forget '+name);
-  teach.onclick=()=>control('motionTeach',{slot});
-  forget.onclick=()=>{
-    if(confirm('Forget the movement for '+name+'?'))control('motionForget',{slot});
-  };
-  $('motionRows').append(row);
-  return {row,tag:row.querySelector('b'),tip:row.querySelector('p'),teach,forget};
-});
-$('cancelGesture').onclick=()=>control('motionCancel');
-$('pauseGestures').onclick=()=>control(device.gestures.paused?'motionResume':'motionPause');
-function motionState(data){
-  const g=data?.gestures;
-  $('gestureTraining').hidden=data?!g:selected.tag!==currentTag;
-  const learning=g?.slot>=0;
-  const reason=!g?'Connect PiP by USB':!data.live?.imu?'MPU6050 not detected':
-    !data.live.oled?'OLED not detected':data.pending?'Restart PiP to apply settings':
-    data.hotspot?'Exit phone setup first':data.voice?.slot>=0?'Finish voice training first':
-    data.live.busy||data.voice?.busy?'Wait for audio to stop':'';
+function trainer({key,prefix,section,cancel,pause,names,suggestions,touch}){
+  const rows=names.map((name,slot)=>{
+    const row=document.createElement('div');
+    row.className='releaseRow';
+    row.innerHTML='<b></b><div><h3></h3><p></p></div><div class="actions"><button type="button">Teach</button><button type="button">Forget</button></div>';
+    row.querySelector('h3').textContent=name;
+    const [teach,forget]=row.querySelectorAll('button');
+    teach.setAttribute('aria-label','Teach '+name);
+    forget.setAttribute('aria-label','Forget '+name);
+    teach.onclick=()=>control(prefix+'Teach',{slot});
+    forget.onclick=()=>{
+      if(confirm('Forget the '+(touch?'rhythm':'movement')+' for '+name+'?'))control(prefix+'Forget',{slot});
+    };
+    $(prefix+'Rows').append(row);
+    return {row,tag:row.querySelector('b'),tip:row.querySelector('p'),teach,forget};
+  });
+  $(cancel).onclick=()=>control(prefix+'Cancel');
+  $(pause).onclick=()=>control(prefix+(device[key].paused?'Resume':'Pause'));
   const hints={
     'HOLD STILL':'Hold still at the starting angle.',
     'TILT NOW':'Tilt gently about 30° and come back in one second.',
     'RETURN TO START':'Return to the starting angle and hold still.',
+    'TOUCH TWICE':'Touch twice. Release fully for about 0.2 seconds in between.',
+    'KEEP THE BEAT':'Finish both touches, then leave a second of quiet.',
     'GOOD':'Example accepted. Wait for the next prompt.',
     'MOVE GENTLY':'Slower this time. Avoid shaking.',
-    'TOO SIMILAR':'That matches another reaction. Try a different direction.',
-    'REPEAT FIRST MOVE':'Repeat your first example in the same direction.',
-    'TRY AGAIN':'Wait for the prompt and try a smooth tilt.',
-    'SAVED':'Try your new gesture when PiP is idle.',
+    'TOO SIMILAR':touch?'Try a different rhythm or pad sequence.':'That matches another reaction. Try a different direction.',
+    'REPEAT FIRST MOVE':touch?'Match the timing and pad order of your first example.':'Repeat your first example in the same direction.',
+    'TRY AGAIN':touch?'Make two separate touches, each under a second.':'Wait for the prompt and try a smooth tilt.',
+    'SAVED':touch?'Repeat your rhythm when PiP is idle.':'Try your new gesture when PiP is idle.',
     'STORAGE ERROR':'Could not save. Your previous model is still active.',
     'TIMED OUT':'Choose Teach to start again.',
     'INTERRUPTED':'Training stopped. Finish other activities and try again.',
     'CANCELLED':'Your previous gestures are unchanged.',
-    'NO MATCH':'Try the movement again from the same starting position.'
+    'NO MATCH':touch?'Check your timing, pad order and tilt.':'Try the movement again from the same starting position.'
   };
-  let message=reason || (learning?motionNames[g.slot]+' · '+g.takes+'/3 accepted':
-    g.paused?'Gestures paused':g.status==='MATCHED'?'Recognized '+motionNames[g.match]:
-    g.status==='STORAGE ERROR'?'Save failed':g.mask?'Gestures active':'Ready to learn');
-  $('motionState').textContent=message;
-  $('motionTip').textContent=!g?'Use Alpha 3 with an MPU6050 and OLED.':
-    reason?'Check Diagnostics and finish setup before training.':
-    hints[g.status]||(g.paused?'Resume without retraining.':'Choose Teach and follow the prompts on PiP.');
-  $('motionProgress').hidden=!learning;
-  $('motionProgress').setAttribute('aria-valuenow',String(g?.takes||0));
-  Array.from($('motionProgress').children).forEach((bar,i)=>bar.classList.toggle('accepted',i<g?.takes));
-  for(const [slot,{row,tag,tip,teach,forget}] of motionRows.entries()){
-    const saved=Boolean(g?.mask & (1<<slot)), active=g?.slot===slot;
-    row.classList.toggle('learning',active);
-    tag.textContent=active?'Learning':saved?'Saved':'Empty';
-    tip.textContent=saved&&!active?'Trained on this PiP':motionSuggestions[slot];
-    teach.disabled=!!reason||learning||!!g?.paused;
-    forget.disabled=!saved||learning;
-  }
-  $('cancelGesture').hidden=!learning;
-  $('pauseGestures').hidden=!g?.mask||learning;
-  $('pauseGestures').textContent=g?.paused?'Resume gestures':'Pause gestures';
+  const noun=touch?'Rhythms':'Gestures';
+  const progress=$(prefix+'Progress');
+  return data=>{
+    const g=data?.[key];
+    $(section).hidden=data?!g:selected.tag!==currentTag&&(touch||selected.tag!=='v2.0.0-alpha.3');
+    const learning=g?.slot>=0;
+    const reason=!g?'Connect PiP by USB':!touch&&!data.live?.imu?'MPU6050 not detected':
+      !data.live?.oled?'OLED not detected':data.pending?'Restart PiP to apply settings':
+      data.hotspot?'Exit phone setup first':data.voice?.slot>=0?'Finish voice training first':
+      data[touch?'gestures':'rhythms']?.slot>=0?'Finish the other lesson first':
+      data.live.busy||data.voice?.busy?'Wait for audio to stop':'';
+    $(prefix+'State').textContent=reason || (learning?names[g.slot]+' · '+g.takes+'/3 accepted':
+      g.paused?noun+' paused':g.status==='MATCHED'?'Recognized '+names[g.match]:
+      g.status==='STORAGE ERROR'?'Save failed':g.mask?noun+' active':'Ready to learn');
+    $(prefix+'Tip').textContent=!g?(touch?'Use Alpha 4 with a TTP223 and OLED.':'Use Alpha 3 or later with an MPU6050 and OLED.'):
+      reason?'Check Diagnostics and finish setup before training.':
+      hints[g.status]||(g.paused?'Resume without retraining.':'Choose Teach and follow the prompts on PiP.');
+    progress.hidden=!learning;
+    progress.setAttribute('aria-valuenow',String(g?.takes||0));
+    Array.from(progress.children).forEach((bar,i)=>bar.classList.toggle('accepted',i<g?.takes));
+    for(const [slot,{row,tag,tip,teach,forget}] of rows.entries()){
+      const saved=Boolean(g?.mask & (1<<slot)), active=g?.slot===slot;
+      row.classList.toggle('learning',active);
+      tag.textContent=active?'Learning':saved?'Saved':'Empty';
+      tip.textContent=saved&&!active?'Trained on this PiP':suggestions[slot];
+      teach.disabled=!!reason||learning||!!g?.paused;
+      forget.disabled=!saved||learning;
+    }
+    $(cancel).hidden=!learning;
+    $(pause).hidden=!g?.mask||learning;
+    $(pause).textContent=(g?.paused?'Resume ':'Pause ')+noun.toLowerCase();
+  };
 }
+const motionState=trainer({key:'gestures',prefix:'motion',section:'gestureTraining',cancel:'cancelGesture',pause:'pauseGestures',
+  names:['Peekaboo','Dance','Kiss'],suggestions:['Tilt left and return','Tilt right and return','Nod forward and return']});
+const rhythmState=trainer({key:'rhythms',prefix:'rhythm',section:'rhythmTraining',cancel:'cancelRhythm',pause:'pauseRhythms',touch:true,
+  names:['Giggle','Nuzzle','Drowse'],suggestions:['Quick tap, then stroke','Stroke, then quick tap','Two longer strokes']});
+$('autoTouch').onclick=()=>control('autoTouch',{enabled:Number(!device.autoTouch)});
 function state(data){
   const first=!device;
   device=data;
   commandState(data);
   motionState(data);
+  rhythmState(data);
+  const auto=$('autoTouch');
+  auto.disabled=typeof data?.autoTouch!=='boolean';
+  auto.setAttribute('aria-pressed',String(!!data?.autoTouch));
+  auto.textContent='Automatic reactions'+(auto.disabled?'':data.autoTouch?' · On':' · Off');
   stripLights(data);
   const b2=typeof data?.onboard==='boolean';
   for(const el of document.querySelectorAll('[data-b2]'))el.hidden=!b2;
@@ -645,7 +658,7 @@ async function listen(){
       const {value,done}=await reader.read();
       if(done)break;
       pending+=decoder.decode(value,{stream:true});
-      const lines=pending.split('\n');pending=lines.pop().slice(-4608);
+      const lines=pending.split('\n');pending=lines.pop().slice(-5120);
       for(const line of lines){
         if(!exchange)continue;
         const marker=exchange.old?'@LUMI ':'@PIP ';
@@ -671,7 +684,7 @@ function send(cmd,extra={},old=legacy,delay=3500){
   return new Promise((resolve,reject)=>{
     if(exchange||closing||!writer)return reject(Error('Wait for the current request.'));
     const id=++sequence;
-    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v2.0.0-alpha.3.')),delay);
+    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v2.0.0-alpha.4.')),delay);
     exchange={id,old,resolve,reject,timer};
     const line='\n'+(old?'@LUMI ':'@PIP ')+JSON.stringify({cmd,id,...extra})+'\n';
     writer.write(new TextEncoder().encode(line)).catch(e=>{if(exchange?.id===id)finish(e);});

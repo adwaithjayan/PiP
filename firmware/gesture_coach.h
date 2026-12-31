@@ -1,14 +1,16 @@
 #pragma once
 #include "gesture_model.h"
+#include "touch_patterns.h"
 #include <atomic>
 
 namespace pip {
 // USB owns the request queue. Only the display task accesses the model,
 // accelerometer and short-lived examples. No samples travel through Studio.
-class GestureCoach {
+template <class Window>
+class PatternCoach {
 public:
     enum Action { Teach = 0, Forget = 3, Cancel = 6, Pause = 7, Resume = 8 };
-    static constexpr const char* Names[] = {"PEEKABOO", "DANCE", "KISS"};
+
     std::atomic<int> mask{0}, slot{-1}, takes{0}, lastMatch{-1};
     std::atomic<bool> paused{false};
     std::atomic<const char*> status{"IDLE"};
@@ -22,7 +24,8 @@ public:
     }
     bool Teaching() const { return slot >= 0; }
     template <typename Save>
-    int Step(int64_t now, Acceleration a, bool sensor, bool busy, bool shake, Save save) {
+    int Step(int64_t now, const typename Window::Input& a, bool sensor, bool busy, bool shake,
+             Save save) {
         const int req = request_.exchange(-1);
         if (req >= 0) {
             End();
@@ -42,14 +45,14 @@ public:
                 } else
                     status = "STORAGE ERROR";
             } else if (!sensor)
-                status = "NO MPU6050";
+                status = Window::Missing;
             else if (busy || model_.paused)
                 status = "UNAVAILABLE";
             else {
                 slot = req;
                 deadline_ = now + 90000;
                 resume_ = now;
-                status = "HOLD STILL";
+                status = Window::Wait;
             }
             return -1;
         }
@@ -58,7 +61,7 @@ public:
         if (!sensor || busy || (Teaching() && (now >= deadline_ || idle > 5000))) {
             if (Teaching()) {
                 End();
-                status = !sensor ? "NO MPU6050" : busy ? "INTERRUPTED" : "TIMED OUT";
+                status = !sensor ? Window::Missing : busy ? "INTERRUPTED" : "TIMED OUT";
             }
             window_.Reset();
             return -1;
@@ -71,7 +74,7 @@ public:
         }
         if (now < resume_) return -1;
         MotionFeature f;
-        using R = TiltWindow::Result;
+        using R = typename Window::Result;
         auto step = window_.Step(now, a, f);
         if (!Teaching()) {
             if (step != R::Complete) return -1;
@@ -87,10 +90,10 @@ public:
             return predicted;
         }
         if (step != R::Complete) {
-            status = step == R::Ready      ? "TILT NOW"
-                     : step == R::Moving   ? "RETURN TO START"
+            status = step == R::Ready      ? Window::Ready
+                     : step == R::Moving   ? Window::Moving
                      : step == R::Rejected ? "TRY AGAIN"
-                                           : "HOLD STILL";
+                                           : Window::Wait;
             if (step == R::Rejected) resume_ = now + 1100;
             return -1;
         }
@@ -118,7 +121,7 @@ public:
 
 private:
     GestureModel model_;
-    TiltWindow window_;
+    Window window_;
     MotionFeature draft_[GestureModel::Examples]{};
     std::atomic<int> request_{-1};
     std::atomic<uint32_t> heartbeat_{0};
@@ -137,5 +140,15 @@ private:
         lastMatch = -1;
     }
 };
+class GestureCoach : public PatternCoach<TiltWindow> {
+public:
+    static constexpr const char* Names[] = {"PEEKABOO", "DANCE", "KISS"};
+};
+class RhythmCoach : public PatternCoach<RhythmWindow> {
+public:
+    static constexpr const char* Names[] = {"GIGGLE", "NUZZLE", "DROWSE"};
+};
 inline GestureCoach gestureCoach;
+inline RhythmCoach rhythmCoach;
+inline std::atomic<bool> automaticTouch{true};
 }  // namespace pip

@@ -1,5 +1,12 @@
 # PiP releases
 
+## v2.0.0-alpha.4 · Hardware testing
+
+- Add Giggle, Nuzzle and Drowse with automatic reactions to repeated taps, strokes, soothing after a shake and optional tilt.
+- Teach a distinct two-touch rhythm for each reaction using one or two pads. An independent 80-byte classifier learns timing, pad order and optional tilt on the S3.
+- Add OLED prompts and USB Studio controls for teaching, pausing, resuming and forgetting rhythms. Automatic reactions have their own switch.
+- Keep trained motion and voice patterns on compatible app-only updates. Retain the earlier firmware choices in Studio and keep v1.5.0 as the stable release.
+
 ## v2.0.0-alpha.3 · Hardware testing
 
 - Teach Peekaboo, Dance and Kiss from three tilt examples each. Training and recognition run on the S3 using an 80-byte nearest-centroid model.

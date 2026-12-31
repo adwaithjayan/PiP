@@ -15,7 +15,8 @@ const site=typeof studioHost==='undefined'?null:studioHost;
 const releases = site?.catalog||RELEASES;
 let localImage=site?.file||null;
 const descriptions = {
-  [currentTag]:['Alpha 3','TinyML gestures · Offline voice','Teach PiP how to react to your movements with an optional MPU6050. Recognition and training run on the S3. Includes offline voice and faster touch. Hardware testing in progress.'],
+  [currentTag]:['Alpha 4','Touch rhythms · TinyML','Teach two-touch rhythms or try automatic reactions with just one pad. Optional tilt and voice commands run on the S3. Hardware testing in progress.'],
+  'v2.0.0-alpha.3':['Alpha 3','TinyML gestures · Offline voice','Teach PiP how to react to your movements with an optional MPU6050. Recognition and training run on the S3. Includes offline voice and faster touch. Hardware testing in progress.'],
   'v2.0.0-alpha.2':['Alpha 2','Offline commands · Faster touch','Teach four commands locally. Press Action to record one sample during training or to give a saved command. No cloud AI. Hardware testing in progress.'],
   'v2.0.0-alpha.1':['Alpha 1','Wi-Fi desk pet · No AI','No microphone or AI. Enable Wi-Fi for weather, time sync and personal music. Alpha 1 is for hardware testing.'],
   'v1.5.0':['Stable','Voice assistant · Final 1.x','Finished 1.5 release with XiaoZhi voice chat, wake phrases, music and alarms. Online chat sends audio to XiaoZhi.'],
@@ -100,7 +101,8 @@ function selectVersion(r,file=null) {
   }
   $('summary').textContent=descriptions[r.tag][2];
   for(const el of document.querySelectorAll('[data-commands]'))el.hidden=r.tag==='v2.0.0-alpha.1';
-  for(const el of document.querySelectorAll('[data-gestures]'))el.hidden=r.tag!==currentTag;
+  for(const el of document.querySelectorAll('[data-gestures]'))el.hidden=![currentTag,'v2.0.0-alpha.3'].includes(r.tag);
+  for(const el of document.querySelectorAll('[data-rhythms]'))el.hidden=r.tag!==currentTag;
   $('notes').href=r.notes;
   $('binLink').href=r.download;
   if(bundled)$('binLink').download='PiP-'+VERSION+'.bin';
@@ -206,7 +208,9 @@ async function matchesPip(backup) {
   // Alpha 2 may also be running on a verified v1.5 bootloader.
   if(await hash(normalized.subarray(0,1436800))==='6cfdb7a177d2bdceebf6f0fed813cec907228d2d9bfa4420338f32c2eb3bd162')return true;
   const alpha2App=await hash(backup.subarray(0x10000,1436800))==='c18477648da851c8383a8e9f2c1d8abd10164a5d8308be51f032a00f35f71b9a';
-  if(!alpha1App && !alpha2App && !image.subarray(0x10000).every((v,i)=>backup[0x10000+i]===v))return false;
+  if(await hash(normalized.subarray(0,1445232))==='e91ff1bb3c48cc017a60c7ec8fe42b863cbe7341b3d5cdc75ef14f9282858c15')return true;
+  const alpha3App=await hash(backup.subarray(0x10000,1445232))==='d73eee0ed40da638579ec5f9bec6275ddf6e34cf9004a722cd4500e6c7f38ebc';
+  if(!alpha1App && !alpha2App && !alpha3App && !image.subarray(0x10000).every((v,i)=>backup[0x10000+i]===v))return false;
   const boot=await hash(normalized.subarray(0,0x9000));
   return boot===await hash(image.subarray(0,0x9000)) || boot==='ea4db87de8f573250e0d3abed103a16cfb6dedcb2aea7164c7dc378099864761';
 }

@@ -8,6 +8,8 @@ USB = """
 window.sent=[];
 window.imuReady=true;
 window.gestures={slot:-1,takes:0,mask:0,paused:false,status:'IDLE',match:-1};
+window.rhythms={...window.gestures};
+window.automatic=true;
 window.commands={mask:0,slot:-1,takes:0,busy:false,status:'IDLE'};
 window.features={onboard:true,streaming:false,};
 
@@ -35,7 +37,7 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         settings=d.profile;
       }
 
-      const data={result:d.cmd==='save'?'saved':'ok',schema:2,id:d.id,version:'2.0.0-alpha.3',
+      const data={result:d.cmd==='save'?'saved':'ok',schema:2,id:d.id,version:'2.0.0-alpha.4',
         device:'pip-s3-zero',profile:settings,config,
         live:{sd:true,card:5,free:500,total:900,imu:window.imuReady,oled:60,delta:117,external:true,strip:0x1000000,psram:90000,heap:100000}};
         if(d.cmd==='sound')for(const k of ['gain','style','order','custom'])audio[k]=d[k];
@@ -59,7 +61,17 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         if(d.cmd==='cancelSnooze')schedule.snoozed=-1;
         if(d.cmd==='dismiss')schedule.ring=-1;
         data.alarms=schedule;
-        if(data.version==='2.0.0-alpha.3'){
+        if(data.version==='2.0.0-alpha.4'){
+          if(d.cmd==='autoTouch')automatic=!!d.enabled;
+          if(d.cmd==='rhythmTeach')Object.assign(rhythms,{slot:d.slot,takes:0,status:'TOUCH TWICE'});
+          if(d.cmd==='rhythmCancel')Object.assign(rhythms,{slot:-1,status:'CANCELLED',takes:0});
+          if(d.cmd==='rhythmForget')rhythms.mask&=~(1<<d.slot);
+          if(d.cmd==='rhythmPause')rhythms.paused=true;
+          if(d.cmd==='rhythmResume')rhythms.paused=false;
+          data.rhythms=rhythms;
+          data.autoTouch=automatic;
+        }
+        if(['2.0.0-alpha.3','2.0.0-alpha.4'].includes(data.version)){
           if(d.cmd==='motionTeach')Object.assign(gestures,{slot:d.slot,takes:0,status:'HOLD STILL'});
           if(d.cmd==='motionCancel')Object.assign(gestures,{slot:-1,status:'CANCELLED',takes:0});
           if(d.cmd==='motionForget')gestures.mask&=~(1<<d.slot);
@@ -67,7 +79,7 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
           if(d.cmd==='motionResume')gestures.paused=false;
           data.gestures=gestures;
         }
-        if (['2.0.0-alpha.2','2.0.0-alpha.3'].includes(data.version)) {
+        if (['2.0.0-alpha.2','2.0.0-alpha.3','2.0.0-alpha.4'].includes(data.version)) {
           if (d.cmd==='voiceTeach') Object.assign(commands,{slot:d.slot,takes:0,status:'PRESS ACTION'});
           if (d.cmd==='voiceCancel') Object.assign(commands,{slot:-1,status:'CANCELLED'});
           if (d.cmd==='voiceForget') commands.mask&=~(1<<d.slot);
@@ -103,7 +115,7 @@ def check(page):
 
 
     page.goto('https://pip.test/')
-    assert page.input_value('#version')=='v2.0.0-alpha.3'
+    assert page.input_value('#version')=='v2.0.0-alpha.4'
     assert page.locator('#version option').count()==1
     assert not page.locator('[data-id=assistant],[data-cmd=mic],[data-cmd=train],#streamVoice').count()
     assert page.is_disabled('#save')
@@ -119,10 +131,40 @@ def check(page):
     page.evaluate("imuReady=false")
     page.wait_for_function("document.querySelector('#motionState').textContent.includes('not detected')")
     assert page.is_disabled('button[aria-label="Teach Dance"]')
+    assert page.is_visible('#rhythmTraining')
+    assert page.get_attribute('#autoTouch','aria-pressed')=='true'
+    page.click('#autoTouch')
+    page.wait_for_function("!automatic && document.querySelector('#autoTouch').getAttribute('aria-pressed')==='false'")
+    page.click('button[aria-label="Teach Giggle"]')
+    page.wait_for_function("rhythms.slot===0 && document.querySelector('#rhythmState').textContent.includes('Giggle')")
+    assert page.is_disabled('button[aria-label="Teach Show clock"]')
+    page.evaluate("Object.assign(rhythms,{takes:2,status:'TOUCH TWICE'})")
+    page.wait_for_selector('#rhythmProgress i.accepted')
+    assert page.locator('#rhythmProgress i.accepted').count()==2
+    page.click('#cancelRhythm')
+    page.wait_for_function('rhythms.slot===-1')
+    page.click('button[aria-label="Teach Nuzzle"]')
+    page.wait_for_function('rhythms.slot===1')
+    page.evaluate("Object.assign(rhythms,{slot:-1,takes:0,mask:2,status:'SAVED'})")
+    page.click('#pauseRhythms')
+    page.wait_for_function('rhythms.paused')
+    assert page.is_disabled('button[aria-label="Teach Drowse"]')
+    page.click('#autoTouch')
+    page.wait_for_function('automatic && rhythms.paused')
+    page.click('#pauseRhythms')
+    page.wait_for_function('!rhythms.paused')
+    page.evaluate("Object.assign(rhythms,{match:1,status:'MATCHED'})")
+    page.wait_for_function("document.querySelector('#rhythmState').textContent==='Recognized Nuzzle'")
+    page.click('button[aria-label="Forget Nuzzle"]')
+    page.wait_for_function('!rhythms.mask')
+    assert page.evaluate("sent.filter(x=>x.cmd==='autoTouch').map(x=>x.enabled)")==[0,1]
+    assert page.is_disabled('#save')
+    print('PASS touch training without an IMU, progress, cancellation, recognition, pause, resume, forget and separate automatic switch')
     page.evaluate("imuReady=true")
     page.click('button[aria-label="Teach Dance"]')
     page.wait_for_function("gestures.slot===1 && document.querySelector('#motionState').textContent.includes('Dance')")
     assert page.is_disabled('button[aria-label="Teach Show clock"]')
+    assert page.is_disabled('button[aria-label="Teach Drowse"]')
     page.evaluate("Object.assign(gestures,{takes:2,status:'TILT NOW'})")
     page.wait_for_selector('#motionProgress i.accepted')
     assert page.locator('#motionProgress i.accepted').count()==2

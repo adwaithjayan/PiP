@@ -53,6 +53,11 @@ class TiltWindow {
     }
 
 public:
+    using Input = Acceleration;
+    static constexpr const char* Wait = "HOLD STILL";
+    static constexpr const char* Ready = "TILT NOW";
+    static constexpr const char* Moving = "RETURN TO START";
+    static constexpr const char* Missing = "NO MPU6050";
     enum class Result { Waiting, Ready, Moving, Rejected, Complete };
     void Reset() {
         stable_ = count_ = returning_ = peak_ = 0;

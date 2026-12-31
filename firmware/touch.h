@@ -24,8 +24,20 @@ class TouchPads {
     int taps_ = 0;
 
 public:
-    unsigned Step(int64_t now, bool left, bool right, int stroke, int swipe, bool two) {
+    unsigned Step(int64_t now, bool left, bool right, int stroke, int swipe, bool two,
+                  bool teaching = false) {
         bool a = a_.Sample(left, now), b = b_.Sample(two && right, now);
+        // Discard pending tap timers and consume a contact held past cancellation.
+        // The debounce state still feeds the touch classifier throughout the lesson.
+        if (teaching) {
+            gesture_ = {};
+            taps_ = 0;
+            b_pending_ = false;
+            left_ = a;
+            right_ = b;
+            consumed_ = a || b;
+            return 0;
+        }
         unsigned event = 0;
         if (a && !left_) {
             down_ = now;
