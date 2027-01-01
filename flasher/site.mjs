@@ -17,7 +17,7 @@ export function onlineStudio(){
   const tags=json('releases.json').map(({tag,label,sha256})=>({tag,label,sha256}));
   const oldHashes=json('upgrade-sources.json').map(item=>item.sha256);
   const pet='v'+json('package.json').version;
-  const supported=[pet,'v2.0.0-alpha.3','v2.0.0-alpha.2','v2.0.0-alpha.1','v1.5.0','v1.0.0','v0.5.0'];
+  const supported=[pet,'v2.0.0-alpha.4','v2.0.0-alpha.3','v2.0.0-alpha.2','v2.0.0-alpha.1','v1.5.0','v1.0.0','v0.5.0'];
   if(tags.length!==supported.length||new Set(tags.map(r=>r.sha256)).size!==tags.length||
      tags.some((r,i)=>!r.label||r.tag!==supported[i])||
      [...oldHashes,...tags.map(r=>r.sha256)].some(x=>!/^[a-f0-9]{64}$/.test(x)))

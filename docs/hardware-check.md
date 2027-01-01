@@ -1,4 +1,4 @@
-# PiP 2.0 Alpha 4 · Hardware checklist
+# PiP 2.0 Alpha 5 · Hardware checklist
 
 Use the **2.0 installer** on the Waveshare ESP32-S3-Zero. Check the wiring with power disconnected and start with low speaker volume. Disconnect for unusual heat, smoke or repeated resets. Never post your flash backup, passwords, location or track URLs.
 
@@ -10,9 +10,26 @@ Use the **2.0 installer** on the Waveshare ESP32-S3-Zero. Check the wiring with 
 - [ ] Try tap, double tap, nap and wake, quick strokes and two-pad hugs if fitted. Shake twice 3 to 8 seconds apart, then stroke. Check the dizzy, grumpy and affectionate reactions.
 - [ ] Check pet sounds, speaker level, onboard LED and optional external LED. Try the OLED and LED checks in Diagnostics.
 
+## Alpha 5 personality
+
+- [ ] Upgrade using **Update PiP** after saving a backup. Check your pins, alarms, network preference, voice commands, motion gestures and Alpha 4 touch rhythms. A full install clears settings.
+- [ ] Open **Pet & touch → Personality**. Confirm Personality is on and sound play is off on first use. No microphone is needed for the rest of the personality tests.
+- [ ] Try repeated taps about a second apart. Watch affection rise, energy fall and the favorite appear. Switch to frequent strokes and check that the favorite can change. Try the learned gestures and look for a star flourish.
+- [ ] Play until PiP yawns. Let it rest. Check energy rises and a long press still controls sleep. Try **Reset play memory** and confirm saved gestures still work. Restart and check fresh session values.
+- [ ] With a 90-second nap delay and daytime clock, leave PiP idle on the face page. Watch for a glance, one play invitation after about 45 seconds and the usual nap. Confirm the invitation never wakes PiP.
+- [ ] With a valid local clock, watch for a sunrise greeting between 6 and 11 am and a moon between 9 pm and 6 am. Check that nighttime suppresses spontaneous invitations. Skip any time window you cannot check.
+- [ ] Try Curious, Purr, Bounce and Yawn at low volume under Expression sounds. Turn sounds off and restart to check silent behavior. Confirm alarms and playing music still take priority.
+- [ ] Toggle Personality off and back on. Verify trained gestures and the separate automatic touch switch still work.
+
+## Optional sound game
+
+- [ ] Only with an INMP441 and OLED fitted, allow sound play in Studio. Check the mic stays idle until you triple-press the physical Action button. No voice training is required.
+- [ ] At MIC ON  CLAP, clap once. Try five rounds. Count detected claps, misses and responses to unrelated noises. Confirm the indicator clears on detection and after about 10 seconds of quiet.
+- [ ] Start another round, press Action once to cancel, then try cancelling by touching A. Verify alarms interrupt listening. Disable sound play and confirm a triple press no longer starts it.
+- [ ] Check the normal Action single press for offline commands or hearts, and double press for music. Report any unexpected starts.
+
 ## Touch rhythms and automatic reactions
 
-- [ ] After **Update PiP**, verify your pins, Wi-Fi preference, trained voice commands and any Alpha 3 motion gestures. Use **Save backup** before updating. A full install clears settings.
 - [ ] With PiP idle, tap A three times about one second apart for Giggle. Try three rapid taps separately and check the five-minute timer starts and cancels.
 - [ ] Stroke A twice for Nuzzle. Shake, wait a moment and stroke A again. If an MPU6050 is present, tilt gently while stroking A for Drowse. Confirm a yawn finishes on its own and a long press still toggles sleep.
 - [ ] In **Pet & touch → Touch rhythms**, turn automatic reactions off. Choose **Teach** for Giggle. At **TOUCH TWICE**, tap A for about 0.15 seconds, release for 0.2 seconds, touch for 0.7 seconds and release. Wait for the next prompt. Repeat for three accepted examples.

@@ -11,6 +11,7 @@
 #include "media.h"
 #include "local_voice.h"
 #include "gesture_coach.h"
+#include "personality.h"
 #include "preferences.h"
 
 #include "streaming.h"
@@ -80,7 +81,7 @@ private:
         if (!root) return;
         cJSON_AddStringToObject(root, "result", result);
         cJSON_AddStringToObject(root, "device", "pip-s3-zero");
-        cJSON_AddStringToObject(root, "version", "2.0.0-alpha.4");
+        cJSON_AddStringToObject(root, "version", "2.0.0-alpha.5");
         cJSON_AddNumberToObject(root, "id", id);
         cJSON_AddNumberToObject(root, "schema", Profile::Schema);
         cJSON_AddBoolToObject(root, "local", local.load());
@@ -105,13 +106,24 @@ private:
             cJSON_Delete(root);
             return;
         }
+        auto life = cJSON_AddObjectToObject(root, "personality");
+        cJSON_AddBoolToObject(life, "enabled", petStatus.enabled.load());
+        cJSON_AddBoolToObject(life, "soundPlay", petStatus.soundPlay.load());
+        cJSON_AddBoolToObject(life, "listening", localVoice.GameRunning());
+        cJSON_AddNumberToObject(life, "energy", petStatus.energy.load());
+        cJSON_AddNumberToObject(life, "bond", petStatus.bond.load());
+        cJSON_AddStringToObject(life, "favorite", petStatus.favorite.load());
+        cJSON_AddStringToObject(life, "mood", petStatus.mood.load());
+        cJSON_AddStringToObject(life, "routine", petStatus.routine.load());
         auto voice = cJSON_AddObjectToObject(root, "voice");
         cJSON_AddNumberToObject(voice, "mask", localVoice.mask.load());
         cJSON_AddNumberToObject(voice, "slot", localVoice.slot.load());
         cJSON_AddNumberToObject(voice, "takes", localVoice.taken.load());
         cJSON_AddBoolToObject(voice, "busy", localVoice.Busy());
         cJSON_AddStringToObject(voice, "status",
-                                localVoice.ActiveMic() ? "SPEAK NOW" : localVoice.status.load());
+                                localVoice.GameRunning() ? "SOUND PLAY"
+                                : localVoice.ActiveMic() ? "SPEAK NOW"
+                                                         : localVoice.status.load());
         auto lesson = [&](const char* key, const auto& coach) {
             auto obj = cJSON_AddObjectToObject(root, key);
             cJSON_AddNumberToObject(obj, "mask", coach.mask.load());
@@ -211,6 +223,22 @@ private:
             auto field = cJSON_GetObjectItemCaseSensitive(root, key);
             return Integer(field) ? field->valueint : -1;
         };
+        if (cmd == "resetPersonality") {
+            petStatus.reset = true;
+            return "ok";
+        }
+        // USB can allow the triple click but has no microphone start command.
+        if (cmd == "personality" || cmd == "allowSoundPlay") {
+            int v = number("enabled");
+            if (v != 0 && v != 1) return "invalid preference";
+            bool life = cmd == "personality";
+            if (!SetSetting(life ? "petLife5" : "soundPlay5", v)) return "storage error";
+            if (life)
+                petStatus.enabled = v != 0;
+            else
+                petStatus.soundPlay = v != 0;
+            return "ok";
+        }
         if (cmd == "autoTouch") {
             int v = number("enabled");
             if (v != 0 && v != 1) return "invalid touch setting";

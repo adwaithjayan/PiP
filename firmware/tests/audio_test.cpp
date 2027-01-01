@@ -126,5 +126,5 @@ int main() {
     Transport();
     Frames();
     Effects();
-    puts("PASS SD catalog, playback order, MP3 framing, stereo downmix and 24 pet sound variants");
+    puts("PASS SD catalog, playback order, MP3 framing, stereo downmix and 36 pet sound variants");
 }

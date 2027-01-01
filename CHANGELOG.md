@@ -1,5 +1,12 @@
 # PiP releases
 
+## v2.0.0-alpha.5 · Hardware testing
+
+- Add short-term play memory, favorite activities, energy, affection, expressive chirps, day and night routines, curiosity and an occasional invitation to play. The session resets on restart.
+- Show live personality meters and a memory reset button in USB Studio. Leave taught touch, motion and voice patterns in their separate storage.
+- Add optional sound play. Allow it in Studio and triple-press Action for a single round of up to 10 seconds. The S3 checks short bursts locally and never saves a recording.
+- Add Alpha 4 to the recognized upgrade paths and keep PiP 1.5.0 as the stable release.
+
 ## v2.0.0-alpha.4 · Hardware testing
 
 - Add Giggle, Nuzzle and Drowse with automatic reactions to repeated taps, strokes, soothing after a shake and optional tilt.

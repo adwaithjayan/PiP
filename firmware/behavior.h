@@ -38,6 +38,7 @@ enum Event : unsigned {
     TestSpeaker = 1 << 23,
     CheckCard = 1 << 24,
     MakeFolders = 1 << 25,
+    SoundPlay = 1u << 31,
     GoOnline = 1 << 28,
     OpenWifi = 1 << 29
 };

@@ -149,10 +149,11 @@ $('applyAudio').onclick=async()=>{
   audioChanged();
   if(!audioDirty)$('audioResult').textContent='Saved to PiP. Sound settings are active.';
 };
-for(const [index,name] of ['Happy','Love','Wink','Surprise','Dizzy','Sleep','Wake','Timer'].entries()){
+for(const [index,name] of ['Happy','Love','Wink','Surprise','Dizzy','Sleep','Wake','Timer','Curious','Purr','Bounce','Yawn'].entries()){
   const button=document.createElement('button');
   button.type='button';
   button.textContent=name;
+  if(index>=8)button.dataset.personality='';
   button.onclick=()=>control('cue',{index});
   $('cues').append(button);
 }
@@ -549,7 +550,7 @@ function trainer({key,prefix,section,cancel,pause,names,suggestions,touch}){
   const progress=$(prefix+'Progress');
   return data=>{
     const g=data?.[key];
-    $(section).hidden=data?!g:selected.tag!==currentTag&&(touch||selected.tag!=='v2.0.0-alpha.3');
+    $(section).hidden=data?!g:![currentTag,'v2.0.0-alpha.4'].includes(selected.tag)&&(touch||selected.tag!=='v2.0.0-alpha.3');
     const learning=g?.slot>=0;
     const reason=!g?'Connect PiP by USB':!touch&&!data.live?.imu?'MPU6050 not detected':
       !data.live?.oled?'OLED not detected':data.pending?'Restart PiP to apply settings':
@@ -559,7 +560,7 @@ function trainer({key,prefix,section,cancel,pause,names,suggestions,touch}){
     $(prefix+'State').textContent=reason || (learning?names[g.slot]+' · '+g.takes+'/3 accepted':
       g.paused?noun+' paused':g.status==='MATCHED'?'Recognized '+names[g.match]:
       g.status==='STORAGE ERROR'?'Save failed':g.mask?noun+' active':'Ready to learn');
-    $(prefix+'Tip').textContent=!g?(touch?'Use Alpha 4 with a TTP223 and OLED.':'Use Alpha 3 or later with an MPU6050 and OLED.'):
+    $(prefix+'Tip').textContent=!g?(touch?'Use Alpha 4 or later with a TTP223 and OLED.':'Use Alpha 3 or later with an MPU6050 and OLED.'):
       reason?'Check Diagnostics and finish setup before training.':
       hints[g.status]||(g.paused?'Resume without retraining.':'Choose Teach and follow the prompts on PiP.');
     progress.hidden=!learning;
@@ -583,10 +584,36 @@ const motionState=trainer({key:'gestures',prefix:'motion',section:'gestureTraini
 const rhythmState=trainer({key:'rhythms',prefix:'rhythm',section:'rhythmTraining',cancel:'cancelRhythm',pause:'pauseRhythms',touch:true,
   names:['Giggle','Nuzzle','Drowse'],suggestions:['Quick tap, then stroke','Stroke, then quick tap','Two longer strokes']});
 $('autoTouch').onclick=()=>control('autoTouch',{enabled:Number(!device.autoTouch)});
+$('lifeSwitch').onclick=()=>control('personality',{enabled:Number(!device.personality.enabled)});
+$('allowSoundPlay').onclick=()=>control('allowSoundPlay',{enabled:Number(!device.personality.soundPlay)});
+$('lifeReset').onclick=()=>{
+  if(confirm('Reset energy, affection and recent favorites? Taught gestures and commands will stay saved.'))control('resetPersonality');
+};
+function personalityState(data){
+  const life=data?.personality;
+  for(const el of document.querySelectorAll('[data-personality]'))el.hidden=data?!life:selected.tag!==currentTag;
+  $('lifeMood').textContent=life?life.mood:'Connect PiP by USB';
+  $('lifeSummary').textContent=life?life.routine+' · Favorite activity · '+life.favorite:'See how your pet feels and what it likes to play.';
+  for(const key of ['bond','energy']){
+    $(key).value=life?.[key]||0;
+    $(key+'Value').textContent=life?life[key]+'%':'—';
+  }
+  function setting(id,title,on){
+    $(id).disabled=!life;
+    $(id).setAttribute('aria-pressed',String(!!on));
+    $(id).textContent=title+(life?(on?' · On':' · Off'):'');
+  }
+  setting('lifeSwitch','Personality',life?.enabled);
+  setting('allowSoundPlay','Allow sound play',life?.soundPlay);
+  $('lifeReset').disabled=!life;
+  $('soundActivity').textContent=!life?'':life.listening?'Mic active on PiP':
+    !life.soundPlay?'Disabled':!life.enabled?'Turn on Personality to play':'Triple-press Action to play';
+}
 function state(data){
   const first=!device;
   device=data;
   commandState(data);
+  personalityState(data);
   motionState(data);
   rhythmState(data);
   const auto=$('autoTouch');
@@ -684,7 +711,7 @@ function send(cmd,extra={},old=legacy,delay=3500){
   return new Promise((resolve,reject)=>{
     if(exchange||closing||!writer)return reject(Error('Wait for the current request.'));
     const id=++sequence;
-    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v2.0.0-alpha.4.')),delay);
+    const timer=setTimeout(()=>finish(Error('No response. Reset normally and connect a PiP running v2.0.0-alpha.5.')),delay);
     exchange={id,old,resolve,reject,timer};
     const line='\n'+(old?'@LUMI ':'@PIP ')+JSON.stringify({cmd,id,...extra})+'\n';
     writer.write(new TextEncoder().encode(line)).catch(e=>{if(exchange?.id===id)finish(e);});

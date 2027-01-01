@@ -2,20 +2,20 @@
 
 # PiP 2.0 · Wi-Fi desk pet
 
-**2.0.0-alpha.4 · Hardware testing in progress**
-PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. Teach PiP three touch rhythms with one or two TTP223 pads. Add an optional MPU6050 for tilt and three more motion gestures. The S3 learns and recognizes your gestures locally. Optional voice commands use short sound patterns on the device. No cloud AI or assistant account is involved. The speaker plays music, alarm sounds and local pet chirps.
+**2.0.0-alpha.5 · Hardware testing in progress**
+PiP reacts to touch and movement, plays music and shows a clock, weather and alarms on a 128 × 64 OLED. PiP remembers favorite games, gets sleepy with play and greets the morning. Teach PiP three touch rhythms with one or two TTP223 pads. Add an optional MPU6050 for tilt and three more motion gestures. The S3 learns and recognizes your gestures locally. Optional voice commands use short sound patterns on the device. No cloud AI or assistant account is involved. The speaker plays music, alarm sounds and local pet chirps.
 
 The `main` branch develops PiP 2 for the **Waveshare ESP32-S3-Zero with 4 MB flash and 2 MB Quad PSRAM**. The [finished v1.5 source](https://github.com/adwaithjayan/PiP/tree/release/v1.5) stays at the original v1.5.0 commit. [PiP 1.5 Stable](https://github.com/adwaithjayan/PiP/releases/tag/v1.5.0) is the final XiaoZhi version.
 
-[Open 2.0 Alpha 4 in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.4) · [Alpha 1 without microphone input](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
+[Open 2.0 Alpha 5 in Studio](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.5) · [Alpha 1 without microphone input](https://adwaithjayan.github.io/PiP/?version=v2.0.0-alpha.1) · [Open PiP 1.5 Stable in Studio](https://adwaithjayan.github.io/PiP/?version=v1.5.0)
 
 [Hardware checklist](docs/hardware-check.md) · [Wiring](#default-wiring) · [Build instructions](#build-and-test)
 
 ## Install this alpha
 
-1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.4**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.4/PiP-2.0.0-alpha.4-Kit.zip) and open it in the same browser. The kit includes the firmware.
+1. Open [PiP Studio](https://adwaithjayan.github.io/PiP/) in desktop Chrome or Edge. Under **Firmware → Firmware version**, select **v2.0.0-alpha.5**. For offline installation, extract **Install-Pip.html** from the [PiP 2.0 kit](https://adwaithjayan.github.io/PiP/downloads/v2.0.0-alpha.5/PiP-2.0.0-alpha.5-Kit.zip) and open it in the same browser. The kit includes the firmware.
 2. Use a USB data cable. Select **Connect to flash → Save backup**. Keep the 4 MB backup private. It can contain credentials, old account data and trained patterns.
-3. For a recognized 1.5.0, Alpha 1, Alpha 2 or Alpha 3 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings, learned voice and motion patterns and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
+3. For a recognized 1.5.0, Alpha 1, Alpha 2, Alpha 3 or Alpha 4 installation, **Update PiP** writes the application only. It preserves the pin layout, alarms, settings, learned voice and motion patterns and any inactive v1 data. PiP 2 ignores the old network and assistant credentials. **Install PiP** is a full install that resets settings. Check the default wiring before powering attached hardware if your pins were customized.
 4. After verification, press RESET. A fresh v2 install starts with Wi-Fi off. An update keeps your existing v2 network preference. Choose **Connect device** in Studio to edit settings. The website detects a running 1.5 or 2.0 device and opens the matching editor. Disconnect USB in Studio before switching versions.
 5. For manual recovery, hold BOOT, tap RESET, then release BOOT. The merged BIN starts at **0x0** and overwrites settings. Keep it separate from your private backup.
 
@@ -41,9 +41,37 @@ The former Talk button is now **Action**. Touch is sampled every 5 ms with 10 ms
 | Hold Action for two seconds and release while idle | Restart into temporary phone setup |
 | Hold Action during reset | Disable Wi-Fi persistently |
 
+## Personality and play
+
+Open **Connect device → Pet & touch → Personality** in USB Studio. Personality starts on. You can switch it off independently of automatic touch reactions, trained gestures and offline commands. The panel shows current mood, local routine, energy, affection and a favorite activity. The two meters describe PiP's behavior, not the board's battery or sensor readings.
+
+| Try this | What to look for |
+| --- | --- |
+| Play a favorite game several times | Familiar games get a playful reaction or extra stars around a gesture. Switch activities and the favorite can change. |
+| Pet PiP often or soothe it after shaking | Affection builds. Watch for a playful bounce or a softer purr. |
+| Play repeatedly, then leave PiP alone | Energy falls, PiP yawns, and rest restores energy. Sleeping restores it faster. |
+| Leave PiP awake on the face screen | PiP looks around after about 15 seconds. After about 45 seconds it can raise a paw and ask to play once. Set the nap delay above 45 seconds to see this. |
+| Return to play after a minute away | PiP can greet you on your next interaction. Trained animations keep priority. |
+
+The [personality code](firmware/personality.h) uses recent activity counts with decreasing weights. It stores no interaction log. **Reset play memory** and board restarts clear the session, including recent favorites and energy. They leave your saved gesture and voice models intact. Only the preference switches persist. The USB connection is optional for play.
+
+### Daily routine
+
+Set the time zone in Studio and sync time by USB or Wi-Fi. With a valid local clock, PiP shows a rising sun once between 6 am and 11 am and a moon as it winds down between 9 pm and 6 am. At night it skips idle invitations and spontaneous chirps. Normal touch sounds, music and alarms keep their settings. Greetings wait for PiP to be awake and idle. They never wake it. Without a clock the normal play and rest cycle still works.
+
+### Sound play
+
+Sound play is **off by default**. To try it, connect an INMP441 with L/R grounded and enable **Allow sound play** under Personality. Leave Personality on, stop music and finish training. Then follow these steps.
+
+1. Triple-press **Action** on the board. A single press still uses the trained voice commands or gives hearts. A double press still controls music.
+2. Keep quiet at **MIC ON  WAIT**. At **MIC ON  CLAP**, clap once near PiP. It looks up and chirps when it detects a short burst. A knock or other sharp sound may work too. The sensor does not identify the source or direction.
+3. The microphone stops after a detected burst or about 10 seconds. Press Action or touch a pad to cancel earlier. Start another round with another physical triple press.
+
+PiP checks volume in 10 ms blocks against a short room-noise baseline. This game never runs speech recognition. No recording, sound pattern or level history is saved or sent. Studio can allow or disable the feature and show its status. It cannot start listening. The separate push-to-talk command feature works independently.
+
 ## Touch rhythms
 
-Alpha 4 has three new reactions. With the default settings, try these while PiP is idle. A stroke means touching A for about half a second and releasing. TTP223 pads detect contact and release. They cannot measure pressure.
+Alpha 4 and later have three touch reactions. With the default settings, try these while PiP is idle. A stroke means touching A for about half a second and releasing. TTP223 pads detect contact and release. They cannot measure pressure.
 
 | Reaction | Automatic trigger | Suggested rhythm to teach |
 | --- | --- | --- |
@@ -120,6 +148,7 @@ Use **Hardware → Microphone gain** if the signal clips or is very quiet. Save 
 | Weather | Enable weather in **Clock & weather** and set your city coordinates. While viewing weather, PiP requests current conditions from Open-Meteo with coordinates rounded to two decimal places, at most once per 30 minutes. |
 | Personal music | Enable playback in **My music** and start a saved track. Your selected host receives the file request, including any query parameters. |
 | Pet, gestures, RGB, timers, alarms and SD | These work locally. |
+| Personality and sound play | Session state stays in RAM. USB Studio sees aggregate mood, favorite, meters and microphone activity. Sound play requires a physical triple press for each round. |
 | Offline voice | Press Action to take a sample after choosing Teach or saving a command. Raw audio is processed in RAM. Only the trained patterns are saved in device flash. Studio receives training status, without recordings or patterns. |
 
 Network services can see the public IP address. Network name lookups also use your configured DNS resolver. Keep backups, locations and private playlist links out of public reports. A firmware update does not delete records previously held by an online service.
@@ -192,6 +221,9 @@ To replace a sound, enable custom WAV files and add a 16-bit PCM clip under `/PI
 | Shake | `DIZZY.WAV` |
 | Hold to sleep or wake | `SLEEP.WAV`, `WAKE.WAV` |
 | Five-minute countdown ends | `TIMER.WAV` |
+| Curiosity or a detected sound | `CURIOUS.WAV` |
+| Affection or playful excitement | `PURR.WAV`, `BOUNCE.WAV` |
+| Low energy | `YAWN.WAV` |
 
 The THEMES, ANIM and CONFIG folders are reserved.
 
@@ -222,7 +254,8 @@ python3 tools/test_site.py
 python3 tools/test_installer.py flasher/out/site/downloads/v1.5.0/Pip-S3-Zero.bin \
   flasher/out/site/downloads/v2.0.0-alpha.1/Pip-S3-Zero.bin \
   flasher/out/site/downloads/v2.0.0-alpha.2/Pip-S3-Zero.bin \
-  flasher/out/site/downloads/v2.0.0-alpha.3/Pip-S3-Zero.bin
+  flasher/out/site/downloads/v2.0.0-alpha.3/Pip-S3-Zero.bin \
+  flasher/out/site/downloads/v2.0.0-alpha.4/Pip-S3-Zero.bin
 ```
 
 The hosted build in `flasher/out/site/` uses the archived 1.5 editor and the current 2.0 editor. Downloads are verified copies of GitHub release attachments. The offline installer contains just the build being tested.

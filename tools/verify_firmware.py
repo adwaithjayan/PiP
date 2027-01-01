@@ -32,7 +32,7 @@ def verify():
             "dcdfa3a02c774a4691fd605ffeef2041da0e265f11126439b20d9486b881f1fd",
             "Partition layout changed. Review Studio upgrade compatibility.")
     for marker in [version.encode() + b'\0', b'pip-s3-zero', b'pool.ntp.org',
-                   b'https://api.open-meteo.com/v1/', b'PIP V2.0 ALPHA 4', b'gestures3', b'rhythms4', b'autoTouch', b'voiceTeach']:
+                   b'https://api.open-meteo.com/v1/', b'PIP V2.0 ALPHA 5', b'gestures3', b'rhythms4', b'autoTouch', b'petLife5', b'soundPlay5', b'voiceTeach']:
         require(marker in app, f"Expected application marker {marker!r}")
     settings = (BUILD / 'config/sdkconfig.h').read_text()
     for setting in ['MBEDTLS_HAVE_TIME_DATE', 'MBEDTLS_CERTIFICATE_BUNDLE',

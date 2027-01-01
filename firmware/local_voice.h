@@ -6,14 +6,27 @@
 #include "command_keys.h"
 #include "config.h"
 #include "mic_filter.h"
+#include "sound_burst.h"
 
 namespace pip {
 // USB can choose a training slot. Only a physical Action press can create
 // a receive channel. The worker owns the channel and the temporary PCM.
 class LocalVoice {
-    enum Result { Idle, Starting, Listening, Good, Quiet, Overload, Failed, Aborted };
+    enum Result {
+        Idle,
+        Starting,
+        Listening,
+        Good,
+        Quiet,
+        Overload,
+        Failed,
+        Aborted,
+        Heard,
+        TimedOut
+    };
     std::atomic<int> result_{Idle}, request_{-1};
     std::atomic<bool> stop_{false};
+    std::atomic<bool> game_{false};
     CommandKeys bank_;
     Signature sample_;
     VoiceKey draft_;
@@ -27,9 +40,12 @@ class LocalVoice {
     }
     Result Capture() {
         constexpr size_t samples = Segment::Take * 160;
-        auto pcm =
-            static_cast<int16_t*>(heap_caps_calloc(samples, sizeof(int16_t), MALLOC_CAP_SPIRAM));
-        if (!pcm) return Failed;
+        const bool listen = game_.load();
+        // The sound game only consumes levels from the current 10 ms DMA block.
+        auto pcm = listen ? nullptr
+                          : static_cast<int16_t*>(
+                                heap_caps_calloc(samples, sizeof(int16_t), MALLOC_CAP_SPIRAM));
+        if (!listen && !pcm) return Failed;
         i2s_chan_handle_t rx = nullptr;
         i2s_chan_config_t channel = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
         channel.dma_desc_num = 4;
@@ -47,25 +63,39 @@ class LocalVoice {
         if (i2s_new_channel(&channel, nullptr, &rx) == ESP_OK &&
             i2s_channel_init_std_mode(rx, &cfg) == ESP_OK && i2s_channel_enable(rx) == ESP_OK) {
             MicFilter filter;
+            SoundBurst detector;
             int32_t words[320]{};
             unsigned clipped = 0;
             gpio_set_pull_mode(Pin(4), GPIO_PULLDOWN_ONLY);
             int block = -28;  // Allow the INMP441 to start before showing the listening cue.
-            const int64_t end = esp_timer_get_time() + 3000000;
-            for (; block < Segment::Take && !stop_ && esp_timer_get_time() < end; ++block) {
-                if (block == 0) result_ = Listening;
+            const int64_t end = esp_timer_get_time() + (listen ? 10000000 : 3000000);
+            const int limit = listen ? 970 : Segment::Take;
+            for (; block < limit && !stop_ && esp_timer_get_time() < end; ++block) {
+                if (block == (listen ? 30 : 0)) result_ = Listening;
                 size_t received = 0;
                 if (i2s_channel_read(rx, words, sizeof(words), &received, 100) != ESP_OK ||
                     received != sizeof(words))
                     break;
-                if (block >= 0)
-                    for (int i = 0; i < 160; i++)
-                        pcm[160 * block + i] =
-                            filter.Process(words[2 * i], Active().micGain, true, clipped);
+                if (block < 0) continue;
+                int level = 0;
+                for (int i = 0; i < 160; ++i) {
+                    int16_t sample = filter.Process(words[2 * i], Active().micGain, true, clipped);
+                    if (listen)
+                        level += std::abs(int(sample));
+                    else
+                        pcm[160 * block + i] = sample;
+                }
+                if (listen && detector.Step(level / 160)) {
+                    outcome = Heard;
+                    break;
+                }
             }
             i2s_channel_disable(rx);
             Wipe(words, sizeof(words));
-            if (block == Segment::Take && !stop_) {
+            if (listen) {
+                if (outcome != Heard && (block == limit || esp_timer_get_time() >= end))
+                    outcome = TimedOut;
+            } else if (block == Segment::Take && !stop_) {
                 Segment segment;
                 outcome = clipped > samples / 100         ? Overload
                           : segment.Capture(pcm, sample_) ? Good
@@ -74,8 +104,10 @@ class LocalVoice {
             }
         }
         if (rx) i2s_del_channel(rx);
-        Wipe(pcm, samples * sizeof(int16_t));
-        heap_caps_free(pcm);
+        if (pcm) {
+            Wipe(pcm, samples * sizeof(int16_t));
+            heap_caps_free(pcm);
+        }
         return stop_ ? Aborted : outcome;
     }
     void ResetDraft() {
@@ -135,6 +167,8 @@ public:
                 bank_.keys[i] = VoiceKey{};
     }
     bool Busy() const { return result_ != Idle; }
+    static constexpr int SoundDetected = -2;
+    bool GameRunning() const { return game_ && Busy(); }
     bool ActiveMic() const { return result_ == Listening; }
     bool Enabled() const { return mask != 0 || slot >= 0; }
     bool Request(int action) {
@@ -143,7 +177,7 @@ public:
         return request_.compare_exchange_strong(empty, action);
     }
     // Run only in the main task. New samples are published by result_.
-    int Poll(int64_t now, bool blocked, bool pressed) {
+    int Poll(int64_t now, bool blocked, bool pressed, bool startGame = false) {
         int req = request_.exchange(-1);
         if (req >= 0) {
             ResetDraft();
@@ -158,7 +192,7 @@ public:
                 status = "PRESS ACTION";
             } else
                 status = "BUSY";
-            pressed = false;
+            pressed = startGame = false;
         }
         int state = result_.load();
         if (state != Idle) {
@@ -167,6 +201,11 @@ public:
             int id = -1;
             if (stop_ || state == Aborted)
                 status = "CANCELLED";
+            else if (state == Heard) {
+                status = "SOUND DETECTED";
+                id = SoundDetected;
+            } else if (state == TimedOut)
+                status = "MIC OFF";
             else if (state == Good)
                 id = Accept();
             else
@@ -175,6 +214,7 @@ public:
                                              : "CHECK MIC";
             sample_ = Signature{};
             result_ = Idle;
+            game_ = false;
             return id;
         }
         if (slot >= 0 && now >= deadline_) {
@@ -182,15 +222,16 @@ public:
             status = "TIMED OUT";
             return -1;
         }
-        if (pressed && Enabled()) {
+        if ((pressed && Enabled()) || (startGame && slot < 0)) {
             if (blocked) {
                 status = "BUSY";
                 return -1;
             }
+            game_ = startGame;
             stop_ = false;
             result_ = Starting;
             deadline_ = now + 90000;
-            status = "STARTING";
+            status = startGame ? "SOUND PLAY" : "STARTING";
             auto run = [](void* p) {
                 auto& voice = *static_cast<LocalVoice*>(p);
                 auto result = voice.Capture();

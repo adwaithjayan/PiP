@@ -117,6 +117,23 @@
 <section data-v2><h2>Audio calibration</h2><div class="fields"><label data-commands>Microphone gain (%)<input type="number" id="micGain"></label><input type="hidden" id="wake"><label>Maximum volume (%)<input id="volumeLimit" type="number"></label></div><p>Check levels after restarting. Lower the gain if speech sounds distorted.</p></section>
 </article>
 <article id="petPage" hidden>
+<section data-personality id="petLife">
+<div class="row"><h2>Personality</h2><span class="badge">On device · Alpha 5</span></div>
+<div class="motionPanel">
+<div><strong id="lifeMood" role="status">Connect PiP by USB</strong><p id="lifeSummary">See how your pet feels and what it likes to play.</p></div>
+</div>
+<div class="fields">
+<label>Energy <output id="energyValue">—</output><meter id="energy" min="0" max="100" value="0"></meter></label>
+<label>Affection <output id="bondValue">—</output><meter id="bond" min="0" max="100" value="0"></meter></label>
+</div>
+<p>Play builds affection and uses energy. Rest restores energy. PiP remembers recent favorites until they fade or the board restarts. Resetting this memory keeps trained gestures and voice commands.</p>
+<div class="actions"><button type="button" id="lifeSwitch" disabled>Personality</button><button type="button" id="lifeReset" disabled>Reset play memory</button></div>
+<details><summary>Daily routine and rest</summary><p>Set the clock and time zone for morning greetings and quieter nights. From 9 pm to 6 am PiP skips idle chirps and play requests. Touch sounds, alarms and music keep their own settings. An idle PiP can ask to play once after 45 seconds if awake. A sleeping PiP stays asleep.</p></details>
+<h3>Sound play</h3>
+<p>Optional · Requires an INMP441. Allow sound play here, then triple-press <b>Action</b> on PiP. Clap once at <b>MIC ON &nbsp; CLAP</b>. A short sound makes PiP look up. Action or a touch stops listening early.</p>
+<div class="actions"><button type="button" id="allowSoundPlay" disabled>Allow sound play</button><span id="soundActivity" role="status"></span></div>
+<p>Permission alone never starts the mic. Each round needs a physical triple press and stops after a sound or 10 seconds. Only loudness is checked. Audio stays in temporary memory on PiP. These controls apply immediately.</p>
+</section>
 <section><h2>Affection gestures</h2><label class="check"><input id="second" type="checkbox">Use two TTP223 pads for swipes</label>
 <section><h2>Pet name</h2><label>Nickname on the clock<input id="name" type="text" maxlength="16" autocomplete="off" pattern="[A-Za-z]+( [A-Za-z]+)*" required></label></section><p>Hold the first pad briefly and release for hearts. Add a second pad to detect swipes in either direction. A long press toggles sleep. Touch both together for a hug. In Alpha 2 and later, a solo tap on B gives a wink. If A feels slow, check Diagnostics for pad readings and disable the second pad when using just one.</p>
 <div class="fields" data-v2><label>Minimum stroke (ms)<input type="number" id="stroke"></label><label>Swipe window (ms)<input type="number" id="swipe"></label></div></section>
@@ -126,7 +143,7 @@
 <div class="actions"><button type="button" id="autoTouch" disabled>Automatic reactions</button></div>
 <p>Teach a reaction your own two-touch rhythm. One pad is enough. The suggestions below work on A. To use B too, enable both pads first.</p>
 <div class="motionPanel">
-<div><strong id="rhythmState" role="status">Connect PiP by USB</strong><p id="rhythmTip">Use Alpha 4 with a TTP223 and OLED.</p></div>
+<div><strong id="rhythmState" role="status">Connect PiP by USB</strong><p id="rhythmTip">Use Alpha 4 or later with a TTP223 and OLED.</p></div>
 <div id="rhythmProgress" role="progressbar" aria-label="Accepted rhythms" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" hidden><i></i><i></i><i></i></div>
 </div>
 <div id="rhythmRows"></div>
@@ -163,7 +180,7 @@
 <p>PiP uses these sounds. Try each one through the speaker while the player is stopped.</p>
 <div id="cues" class="actions"></div>
 <p id="cueHint"></p>
-<details><summary>Use your own sounds</summary><p>Copy 16-bit PCM WAV files into <b>/PIP/SOUNDS/</b>. Use HAPPY.WAV, LOVE.WAV, WINK.WAV, WOW.WAV, DIZZY.WAV, SLEEP.WAV, WAKE.WAV or TIMER.WAV. PiP plays up to one second of each clip. Missing files use the built-in sound.</p></details>
+<details><summary>Use your own sounds</summary><p>Copy 16-bit PCM WAV files into <b>/PIP/SOUNDS/</b>. Use HAPPY.WAV, LOVE.WAV, WINK.WAV, WOW.WAV, DIZZY.WAV, SLEEP.WAV, WAKE.WAV or TIMER.WAV. <span data-personality>Alpha 5 also supports CURIOUS.WAV, PURR.WAV, BOUNCE.WAV and YAWN.WAV.</span> PiP plays up to one second of each clip. Missing files use the built-in sound.</p></details>
 <button type="button" data-go="storage">Adjust sound settings</button></section>
 </article>
 
@@ -309,7 +326,7 @@
 </div>
 </article>
 __GUIDE__
-<footer><span>PiP Studio · v2.0.0-alpha.4</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
+<footer><span>PiP Studio · v2.0.0-alpha.5</span><details><summary>Open-source notices</summary><pre>__LICENSES__</pre></details></footer>
 </main></div>
 <script type="application/octet-stream" id="firmware">__BINARY__</script>
 <script>__JS__</script>

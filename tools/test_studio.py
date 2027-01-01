@@ -10,6 +10,7 @@ window.imuReady=true;
 window.gestures={slot:-1,takes:0,mask:0,paused:false,status:'IDLE',match:-1};
 window.rhythms={...window.gestures};
 window.automatic=true;
+window.life={enabled:true,energy:76,bond:36,favorite:'Taps',mood:'Playful',routine:'Morning',soundPlay:false,listening:false};
 window.commands={mask:0,slot:-1,takes:0,busy:false,status:'IDLE'};
 window.features={onboard:true,streaming:false,};
 
@@ -37,7 +38,7 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         settings=d.profile;
       }
 
-      const data={result:d.cmd==='save'?'saved':'ok',schema:2,id:d.id,version:'2.0.0-alpha.4',
+      const data={result:d.cmd==='save'?'saved':'ok',schema:2,id:d.id,version:'2.0.0-alpha.5',
         device:'pip-s3-zero',profile:settings,config,
         live:{sd:true,card:5,free:500,total:900,imu:window.imuReady,oled:60,delta:117,external:true,strip:0x1000000,psram:90000,heap:100000}};
         if(d.cmd==='sound')for(const k of ['gain','style','order','custom'])audio[k]=d[k];
@@ -61,7 +62,13 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
         if(d.cmd==='cancelSnooze')schedule.snoozed=-1;
         if(d.cmd==='dismiss')schedule.ring=-1;
         data.alarms=schedule;
-        if(data.version==='2.0.0-alpha.4'){
+        if(data.version==='2.0.0-alpha.5'){
+          if(d.cmd==='personality')life.enabled=!!d.enabled;
+          if(d.cmd==='allowSoundPlay')life.soundPlay=!!d.enabled;
+          if(d.cmd==='resetPersonality')Object.assign(life,{energy:100,bond:0,favorite:'None'});
+          data.personality=life;
+        }
+        if(['2.0.0-alpha.4','2.0.0-alpha.5'].includes(data.version)){
           if(d.cmd==='autoTouch')automatic=!!d.enabled;
           if(d.cmd==='rhythmTeach')Object.assign(rhythms,{slot:d.slot,takes:0,status:'TOUCH TWICE'});
           if(d.cmd==='rhythmCancel')Object.assign(rhythms,{slot:-1,status:'CANCELLED',takes:0});
@@ -71,7 +78,7 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
           data.rhythms=rhythms;
           data.autoTouch=automatic;
         }
-        if(['2.0.0-alpha.3','2.0.0-alpha.4'].includes(data.version)){
+        if(['2.0.0-alpha.3','2.0.0-alpha.4','2.0.0-alpha.5'].includes(data.version)){
           if(d.cmd==='motionTeach')Object.assign(gestures,{slot:d.slot,takes:0,status:'HOLD STILL'});
           if(d.cmd==='motionCancel')Object.assign(gestures,{slot:-1,status:'CANCELLED',takes:0});
           if(d.cmd==='motionForget')gestures.mask&=~(1<<d.slot);
@@ -79,7 +86,7 @@ Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>{
           if(d.cmd==='motionResume')gestures.paused=false;
           data.gestures=gestures;
         }
-        if (['2.0.0-alpha.2','2.0.0-alpha.3','2.0.0-alpha.4'].includes(data.version)) {
+        if (['2.0.0-alpha.2','2.0.0-alpha.3','2.0.0-alpha.4','2.0.0-alpha.5'].includes(data.version)) {
           if (d.cmd==='voiceTeach') Object.assign(commands,{slot:d.slot,takes:0,status:'PRESS ACTION'});
           if (d.cmd==='voiceCancel') Object.assign(commands,{slot:-1,status:'CANCELLED'});
           if (d.cmd==='voiceForget') commands.mask&=~(1<<d.slot);
@@ -115,7 +122,7 @@ def check(page):
 
 
     page.goto('https://pip.test/')
-    assert page.input_value('#version')=='v2.0.0-alpha.4'
+    assert page.input_value('#version')=='v2.0.0-alpha.5'
     assert page.locator('#version option').count()==1
     assert not page.locator('[data-id=assistant],[data-cmd=mic],[data-cmd=train],#streamVoice').count()
     assert page.is_disabled('#save')
@@ -128,6 +135,26 @@ def check(page):
         page.set_viewport_size({'width':width,'height':880})
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.set_viewport_size(desktop)
+    assert page.is_visible('#petLife')
+    assert page.inner_text('#lifeMood')=='Playful' and 'Taps' in page.inner_text('#lifeSummary')
+    assert page.inner_text('#energyValue')=='76%' and page.inner_text('#bondValue')=='36%'
+    assert page.get_attribute('#allowSoundPlay','aria-pressed')=='false'
+    page.click('#allowSoundPlay')
+    page.wait_for_function("life.soundPlay && document.querySelector('#soundActivity').textContent.includes('Triple-press')")
+    assert page.evaluate('!life.listening')
+    page.evaluate('life.listening=true')
+    page.wait_for_function("document.querySelector('#soundActivity').textContent.includes('Mic active')")
+    page.evaluate('life.listening=false')
+    page.click('#lifeSwitch')
+    page.wait_for_function("!life.enabled && document.querySelector('#soundActivity').textContent.includes('Turn on')")
+    page.click('#lifeSwitch')
+    page.click('#allowSoundPlay')
+    page.wait_for_function("life.enabled && !life.soundPlay")
+    page.click('#lifeReset')
+    page.wait_for_function("document.querySelector('#energyValue').textContent==='100%' && document.querySelector('#bondValue').textContent==='0%'")
+    assert page.is_disabled('#save')
+    assert page.evaluate("sent.filter(x=>!['read','list'].includes(x.cmd)).map(x=>x.cmd)")==['allowSoundPlay','personality','personality','allowSoundPlay','resetPersonality']
+    print('PASS mood, memory reset, live meters, sound permission and physical start instruction')
     page.evaluate("imuReady=false")
     page.wait_for_function("document.querySelector('#motionState').textContent.includes('not detected')")
     assert page.is_disabled('button[aria-label="Teach Dance"]')
@@ -323,6 +350,8 @@ def check(page):
     navigate("petPage")
     page.get_by_role("button", name="Love",exact=True).click()
     assert page.evaluate("sent.some(x=>x.cmd==='cue'&&x.index===1)")
+    page.click('#cues button:text-is("Purr")')
+    page.wait_for_function("sent.some(x=>x.cmd==='cue'&&x.index===9)")
     print("PASS library, safe file labels, transport, sound settings and Love cue")
     navigate("hardware")
     page.select_option("#pin11", "18")

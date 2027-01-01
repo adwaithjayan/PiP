@@ -21,6 +21,10 @@ class Pet {
     TouchBurst burst_;
     Affection affection_;
     TouchPlay touchPlay_;
+    Personality life_;
+    Game activity_ = Game::None;
+    int64_t specialUntil_ = 0;
+
     TouchMood pendingMood_ = TouchMood::None;
     esp_timer_handle_t pad_timer_ = nullptr;
     int64_t contact_until_ = 0, swipe_until_ = 0;
@@ -255,6 +259,19 @@ class Pet {
             play_.Stop();
             touchPlay_.Stop();
         }
+        if (event) specialUntil_ = 0;
+        if (!blocked && !motionLesson && !lesson && activity_ == Game::None) {
+            if (event & Hug)
+                activity_ = Game::Hug;
+            else if (event & (SwipeLeft | SwipeRight))
+                activity_ = Game::Swipe;
+            else if (event & (Cuddle | DoubleTap))
+                activity_ = Game::Stroke;
+            else if (event & WinkTap)
+                activity_ = Game::Wink;
+            else if (event & Tap)
+                activity_ = Game::Tap;
+        }
         // Treat short pet chirps as part of a touch sequence, not music playback.
         const bool reserved =
             blocked || (event & (Timer | Hold | TestSpeaker | Talk | Music | CyclePage | ClockPage |
@@ -292,11 +309,15 @@ class Pet {
             !gestureCoach.Teaching()) {
             play_.Stop();
             touchPlay_.Start(now, reaction);
+            specialUntil_ = now + 2850;
+            if (touch >= 0 && !lesson) activity_ = Game::Rhythm;
             event |= Cuddle;
             hint_until_ = 0;
         } else if (motion >= 0 && !blocked && !event) {
             touchPlay_.Stop();
             play_.Start(now, motion);
+            specialUntil_ = now + 2600;
+            if (!motionLesson) activity_ = Game::Tilt;
             event |= Cuddle;
             hint_until_ = 0;
         } else if (!blocked) {
@@ -307,6 +328,10 @@ class Pet {
         }
     }
     void Input(unsigned& event, int64_t now) {
+        activity_ = Game::None;
+        // This bit is generated only by the physical Action triple click.
+        bool gameClick = event & SoundPlay;
+        event &= ~SoundPlay;
         if (event & Up) Volume(5);
         if (event & Down) Volume(-5);
         if (event & TestDisplay) display_test_ = now + 3000;
@@ -349,16 +374,32 @@ class Pet {
                        SwipeLeft | Contact | Cuddle);
         }
         MusicInput(event, now);
+        const bool game = localVoice.GameRunning();
+        bool cancelGame = game && (gameClick ||
+                                   (event & (Talk | Contact | Hold | CyclePage | Timer |
+                                             TestDisplay | Home | ClockPage | WeatherPage)) ||
+                                   !petStatus.enabled || !petStatus.soundPlay);
+        if (game) event &= ~Talk;
+        const bool startGame = gameClick && !localVoice.Busy() && petStatus.soundPlay &&
+                               petStatus.enabled && !gestureCoach.Teaching() &&
+                               !rhythmCoach.Teaching() && localVoice.slot < 0 &&
+                               now >= display_test_;
+        if (gameClick && !game && !startGame && !localVoice.Busy()) Note("SOUND PLAY OFF");
         const bool speak = (event & Talk) && localVoice.Enabled() && !wifi_.setup;
         if (speak) event &= ~Talk;
         bool capturing = localVoice.Busy();
         auto previous = localVoice.status.load();
         int command =
             localVoice.Poll(now,
-                            wifi_.setup || card_.Busy() || usb_.streams.Running() ||
+                            cancelGame || wifi_.setup || card_.Busy() || usb_.streams.Running() ||
                                 now < lights_.alarm_until || now < snooze_until_ || !bus_.Oled(),
-                            speak);
-        if (command >= 0) {
+                            speak, startGame);
+        if (command == LocalVoice::SoundDetected) {
+            activity_ = Game::Clap;
+            hint_until_ = 0;
+            event |= Cuddle;
+        } else if (command >= 0) {
+            if (command == 1) activity_ = Game::Voice;
             hint_until_ = 0;
             if (command == 0) event |= ClockPage;
             if (command == 1) event |= Home | Cuddle;
@@ -453,7 +494,15 @@ class Pet {
             Scenes::Bell(frame_, now, 0, 0, true);
         else if (now < lights_.alarm_until)
             Scenes::Bell(frame_, now, -1, 0);
-        else if (localVoice.Busy()) {
+        else if (localVoice.GameRunning()) {
+            Pose listening;
+            listening.mood = Mood::Curious;
+            listening.glance = int((now / 280) % 3 - 1) * 4;
+            frame_.Face(listening, now);
+            frame_.Rect(0, 54, 128, 10, false);
+            frame_.Text(localVoice.ActiveMic() ? "MIC ON  CLAP" : "MIC ON  WAIT", 56);
+            for (int j = 0; j < 5; ++j) frame_.Rect(50 + 6 * j, 3, 3, 2 + (now / 100 + 2 * j) % 7);
+        } else if (localVoice.Busy()) {
             frame_.Face(pose, now);
             frame_.Rect(0, 54, 128, 10, false);
             frame_.Text(localVoice.ActiveMic() ? "SPEAK NOW" : "GET READY", 56);
@@ -487,6 +536,7 @@ class Pet {
             frame_.Face(pose, now);
             play_.Draw(frame_, now);
             touchPlay_.Draw(frame_, now);
+            life_.Draw(frame_, now);
             if (hug_until_ > now && pose.mood == Mood::Love && pose.phase == Phase::Pet)
                 frame_.Hug(now + 2600 - hug_until_);
             const char* label = nullptr;
@@ -509,7 +559,7 @@ class Pet {
             } else if (now < hint_until_)
                 label = hint_;
             else if (now - boot_ < 1800)
-                label = "PIP V2.0 ALPHA 4";
+                label = "PIP V2.0 ALPHA 5";
             else if (seconds) {
                 snprintf(remaining, sizeof(remaining), "%d:%02d", seconds / 60, seconds % 60);
                 label = remaining;
@@ -535,13 +585,15 @@ public:
         speaker.Init();
         if (!wifi_.Begin(usb_, held)) Note("WI-FI ERROR", 3000);
         localVoice.Init();
+        petStatus.enabled = GetSetting("petLife5", 1) == 1;
+        petStatus.soundPlay = GetSetting("soundPlay5", 0) == 1;
         automaticTouch = GetSetting("autoTouch", 1) != 0;
         GestureModel rhythms;
         if (LoadRecord("rhythms4", rhythms)) rhythmCoach.Init(rhythms);
         GestureModel learned;
         if (LoadRecord("gestures3", learned)) gestureCoach.Init(learned);
         usb_.Start(!wifi_.Station(), wifi_.setup, card_);
-        if (released) Button(1, 2000, Talk, Setup, StartStream);
+        if (released) Button(1, 2000, Talk, Setup, StartStream, SoundPlay);
         Button(10, 1500, Up, StartStream, CyclePage);
         Button(11, 1500, Down, LightCycle, Music, MirrorToggle);
         StartPads();
@@ -561,7 +613,7 @@ public:
             if (wifi_.setup && now - boot_ >= 300000 && ring_ < 0) esp_restart();
             if (!released && gpio_get_level(Pin(1))) {
                 released = true;
-                Button(1, 2000, Talk, Setup, StartStream);
+                Button(1, 2000, Talk, Setup, StartStream, SoundPlay);
             }
             if (now >= retry) {
                 bus_.Probe();
@@ -598,10 +650,25 @@ public:
                 } else if (direction_ && now < swipe_until_)
                     pose.glance = direction_ * int(750 - (swipe_until_ - now)) / 70;
             }
+            if (petStatus.reset.exchange(false)) life_ = {};
+            auto utc = std::time(nullptr);
+            int64_t minute = utc > 1700000000 ? int64_t(utc) / 60 + Config()[Options::Zone] : -1;
+            bool available = petStatus.enabled && bus_.Oled() && !wifi_.setup && !card_.Playing() &&
+                             !usb_.streams.Running() && !localVoice.Busy() && localVoice.slot < 0 &&
+                             !gestureCoach.Teaching() && !rhythmCoach.Teaching() && ring_ < 0 &&
+                             now >= lights_.alarm_until && now >= snooze_until_ &&
+                             now >= display_test_ && now >= lost_until_ && now >= hint_until_ &&
+                             (page_ == Page::Pet || now < face_until_);
+            int personalityCue = life_.Step(now, minute, activity_, event, available,
+                                            now < specialUntil_ || now < hug_until_ ||
+                                                (now < swipe_until_ && direction_) || burst_.down,
+                                            pose);
+            life_.Publish(pose);
             play_.PoseAt(pose, now);
             touchPlay_.PoseAt(pose, now);
             if (now >= lights_.alarm_until) timer_chime_ = false;
             int sound = usb_.cue.exchange(-1);
+            if (sound < 0 && !(event & TestSpeaker)) sound = personalityCue;
             if (ring_ < 0 && !usb_.streams.Running() && !card_.Busy() && phase == Phase::Pet &&
                 (Active().effects || (event & TestSpeaker) || timer_chime_)) {
                 if (timer_chime_ ||
